@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { CircleCheck, Keyboard, TriangleAlert } from 'lucide-react';
 
 import {
@@ -6,9 +6,11 @@ import {
   PipelineDocumentImpl,
   type ParseResult,
 } from '../engine/index.js';
+import { EditorController } from '../application/editor-controller.js';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { createBrowserStorage, loadDraft, saveDraft } from './draft-store.js';
+import { createBrowserStorage } from '../storage/draft-store.js';
+import { createStandaloneStorage } from '../storage/standalone.js';
 import { ExportButton } from './ExportButton.js';
 import { IssuesPanel } from './IssuesPanel.js';
 import { ShortcutsDialog } from './ShortcutsDialog.js';
@@ -16,50 +18,38 @@ import { StepList } from './StepList.js';
 import { validatePipeline } from './validation.js';
 import { YamlEditor } from './YamlEditor.js';
 
-const DEFAULT_SOURCE = [
-  '# Your pipeline. Your perimeter.',
-  'microciVersion: "1"',
-  'steps:',
-  '  - name: build',
-  '    description: |',
-  '      Build the artifact.',
-  '    run: cargo build --release',
-  '  - name: test',
-  '    run: cargo test',
-  '',
-].join('\n');
+const browserDraftStorage = createBrowserStorage();
+const standaloneStorage = createStandaloneStorage(browserDraftStorage);
 
-const browserStorage = createBrowserStorage();
+const controller = new EditorController(standaloneStorage);
 
 /**
  * App shell: YAML editor on the left, pipeline inspector on the right.
- * Edits are saved to localStorage as a draft.
+ * All document state flows through the EditorController; components never
+ * call the engine directly. Edits are persisted as an identity-namespaced
+ * draft so a refresh never loses work.
  */
 export function App() {
-  const [source, setSource] = useState<string>(
-    () => loadDraft(browserStorage)?.source ?? DEFAULT_SOURCE,
-  );
-
   useEffect(() => {
-    saveDraft(browserStorage, source);
-  }, [source]);
+    void controller.init();
+  }, []);
 
-  const parseResult = useMemo(
-    () => PipelineDocumentImpl.parse(source),
-    [source],
+  const state = useSyncExternalStore(
+    controller.subscribe,
+    controller.getState,
+    controller.getState,
   );
 
-  const [actionError, setActionError] = useState<string | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
-  const sourceRef = useRef(source);
-  sourceRef.current = source;
 
-  /** Flush the draft to storage and show brief feedback. */
+  /** Save the draft, flush pending writes, and show brief feedback. */
   const saveNow = useCallback(() => {
-    saveDraft(browserStorage, sourceRef.current);
-    setSavedFlash(true);
-    window.setTimeout(() => setSavedFlash(false), 1500);
+    void controller.save().then((ok) => {
+      if (!ok) return;
+      setSavedFlash(true);
+      window.setTimeout(() => setSavedFlash(false), 1500);
+    });
   }, []);
 
   useEffect(() => {
@@ -70,16 +60,26 @@ export function App() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.isComposing) return;
       const mod = event.metaKey || event.ctrlKey;
-      if (mod && event.key.toLowerCase() === 's') {
+      const key = event.key.toLowerCase();
+      if (mod && key === 's') {
         event.preventDefault();
         saveNow();
         return;
       }
+      if (mod && key === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) controller.redo();
+        else controller.undo();
+        return;
+      }
+      if (mod && key === 'y') {
+        event.preventDefault();
+        controller.redo();
+        return;
+      }
       if (mod && event.key === 'Enter') {
         event.preventDefault();
-        // Parsing is memoized on the source; clearing the action error
-        // refreshes the inspector after a fixed an operation.
-        setActionError(null);
+        controller.clearActionError();
         return;
       }
       if (
@@ -97,26 +97,26 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [saveNow]);
 
+  const parseResult = useMemo(
+    () => PipelineDocumentImpl.parse(state.source),
+    [state.source],
+  );
   const issues = useMemo(
     () => (parseResult.ok ? validatePipeline(parseResult.document) : []),
     [parseResult],
   );
   const warnings = parseResult.ok ? parseResult.document.getWarnings() : [];
 
-  /** Apply an engine mutation to a fresh parse of the current source. */
-  const apply = useCallback((mutate: (doc: PipelineDocument) => void) => {
-    setSource((prev) => {
-      const result = PipelineDocumentImpl.parse(prev);
-      if (!result.ok) return prev;
-      try {
-        mutate(result.document);
-      } catch (error) {
-        setActionError(error instanceof Error ? error.message : String(error));
-        return prev;
-      }
-      setActionError(null);
-      return result.document.stringify();
-    });
+  /** Apply an engine mutation through the controller (with history). */
+  const apply = useCallback(
+    (mutate: (doc: PipelineDocument) => void) => {
+      controller.applyCommand(mutate);
+    },
+    [],
+  );
+
+  const handleSourceChange = useCallback((next: string) => {
+    controller.setSource(next, { coalesce: true });
   }, []);
 
   return (
@@ -127,6 +127,16 @@ export function App() {
           Your pipeline. Your perimeter. Your editor.
         </p>
         <div className="ml-auto flex items-center gap-2">
+          {state.dirty && (
+            <span className="text-xs text-muted-foreground" role="status">
+              Unsaved changes
+            </span>
+          )}
+          {state.saving && (
+            <span className="text-xs text-muted-foreground" role="status">
+              Saving…
+            </span>
+          )}
           {savedFlash && (
             <span
               className="flex items-center gap-1 text-xs text-muted-foreground"
@@ -144,7 +154,7 @@ export function App() {
           >
             <Keyboard aria-hidden />
           </Button>
-          <ExportButton source={source} />
+          <ExportButton source={state.source} />
         </div>
       </header>
 
@@ -153,7 +163,7 @@ export function App() {
           className="min-h-0 border-r [&_.cm-editor]:h-full"
           aria-label="YAML editor"
         >
-          <YamlEditor value={source} onValueChange={setSource} />
+          <YamlEditor value={state.source} onValueChange={handleSourceChange} />
         </section>
 
         <section
@@ -161,12 +171,12 @@ export function App() {
           aria-label="Pipeline inspector"
         >
           <ParseStatus result={parseResult} />
-          {actionError !== null && (
+          {state.actionError !== null && (
             <p
               className="mt-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
               role="alert"
             >
-              {actionError}
+              {state.actionError}
             </p>
           )}
           <IssuesPanel issues={issues} warnings={warnings} />
