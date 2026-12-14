@@ -2,53 +2,41 @@
 title: "MicroCI Editor — Phase 7: Export, Shortcuts & Maintenance"
 status: draft
 created: "2026-12-14T17:04:12.685Z"
+updated: "2026-12-14T17:15:58.436Z"
 type: feature
 ---
 
 # MicroCI Editor — Phase 7: Export, Shortcuts & Maintenance
-Status: draft | Type: feature
+Status: done | Type: feature
 
 ---
 Build on the completed Phase 6 UI: make the editor useful for real files
 (export), pleasant to drive (shortcuts), and healthy (dependency upkeep).
 
-## Phase 7a: Export / download YAML — commit
-- "Download .yml" button in the header (shadcn `Button`, `Download` icon).
-- Build a `Blob` from the current source with a `text/yaml` MIME type,
-  create an object URL, trigger an anchor click, revoke the URL.
-- Filename suggestion: `pipeline.yml` (input to override before download,
-  kept in a small popover — shadcn `Popover` + `Input`).
-- Pure helper `src/ui/export.ts` (create + revoke object URL logic split
-  from DOM trigger) so the naming logic is testable headless.
-- Verify: typecheck + tests + build; manual smoke via `make run`.
+## Phase 7a: Export / download YAML — ✅ done (`072dee1`)
+- `src/ui/export.ts`: `sanitizeFileName` + `downloadYaml` with injectable
+  `DownloadDeps` (testable headless); `test/export.test.ts` (6 tests).
+- `ExportButton.tsx`: header popover with filename input → `.yml` download.
 
-## Phase 7b: Keyboard shortcuts — commit
-- Global `useEffect` key handler in `App.tsx` (ignore events from IME
-  composition and when focus is in CodeMirror's content for non-mod combos):
-  - `Ctrl/Cmd+S`: flush draft + brief "Saved" feedback (preventDefault).
-  - `Ctrl/Cmd+Enter`: re-parse & clear action errors (explicit refresh).
-- `?` opens a shortcuts help dialog (shadcn `Dialog`) listing combos.
-- Keep scope small: no per-step shortcuts yet.
-- Verify: typecheck + tests + build; manual smoke.
+## Phase 7b: Keyboard shortcuts — ✅ done (`12ff869`)
+- `Ctrl/Cmd+S` saves draft (with "Saved" feedback), `Ctrl/Cmd+Enter`
+  clears action errors, `?` opens `ShortcutsDialog` (shadcn Dialog),
+  plus a header Keyboard button. IME-composition and text-field guards.
 
-## Phase 7c: Dependency maintenance (npm audit) — commit
-- `npm audit` to re-check the vitest/tinypool dev-chain advisory.
-- Upgrade `vitest` to 5.x (breaking changes: adapt config/tests as needed;
-  `vitest.config.ts` and 104 tests must stay green).
-- `npm audit` afterwards; record remaining advisories honestly if any
-  (dev-only, no runtime impact).
-- Verify: `make check` (typecheck + 104 tests) + `make dist`.
+## Phase 7c: Dependency maintenance (npm audit) — ✅ done (`7206681`)
+- Upgraded `vitest` + `@vitest/ui` to 5.x; zero code changes needed.
+- `npm audit`: **0 vulnerabilities** (was 4, incl. 2 critical via tinypool).
 
-## Phase 7d (optional): e2e smoke test — commit
-- Playwright (`@playwright/test`) with one smoke spec: app boots, editor
-  renders, "Document OK" badge visible, adding a step updates YAML.
-- `make e2e` target added to the Makefile.
-- Only if install size/time budget looks acceptable; otherwise document
-  as future work in README and skip.
+## Phase 7d: e2e smoke test — ✅ done (`83a535e`)
+- Playwright + Chromium headless; `playwright.config.ts` auto-boots the
+  dev server on port 5273.
+- `e2e/smoke.spec.ts` (4 tests): boot + default pipeline, add step,
+  parse error surfacing (undefined alias), draft persistence on reload.
+- `npm run e2e` + `make e2e` targets; README updated; artifacts gitignored.
 
 ## Verification per phase
-- `make check` + `make dist` green before every commit.
-- Manual smoke via `make run` for 7a/7b.
+- `make check` (typecheck + 110 unit tests) + `make dist` green per commit.
+- `npm run e2e`: 4 passed. Manual smoke via `make run`.
 
 ## Out of scope (later)
 - Plugin-block editing UI, per-step shortcuts, multi-file tabs,
