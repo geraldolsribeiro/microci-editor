@@ -1,0 +1,193 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  OperationError,
+  PathNotFoundError,
+  PipelineDocumentImpl,
+  PipelineParseError,
+  parseFixture,
+  readFixture,
+} from './helpers.js';
+
+describe('PipelineDocument.parse', () => {
+  it('parses a valid document', () => {
+    const result = PipelineDocumentImpl.parse(readFixture('kitchen-sink.yml'));
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.document.isModified()).toBe(false);
+      expect(result.document.getOriginalSource()).toBe(readFixture('kitchen-sink.yml'));
+    }
+  });
+
+  it('reports parse errors with source position', () => {
+    const result = PipelineDocumentImpl.parse(readFixture('invalid.yml'));
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toBeInstanceOf(PipelineParseError);
+      expect(result.error.line).toBe(4);
+      expect(result.error.column).toBeGreaterThan(0);
+      expect(result.error.message).toContain('quote');
+    }
+  });
+
+  it('accepts an empty document', () => {
+    const result = PipelineDocumentImpl.parse('');
+    expect(result.ok).toBe(true);
+  });
+
+  it('collects parser warnings', () => {
+    // An anchor ending in ':' is ambiguous — yaml reports it as a warning.
+    const result = PipelineDocumentImpl.parse('a: &amb: 1\n');
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.document.getWarnings().length).toBeGreaterThan(0);
+      expect(result.document.getWarnings()[0]).toContain('ambiguous');
+    }
+  });
+
+  it('accepts documents with duplicate keys (reported via validation, not fatal)', () => {
+    const result = PipelineDocumentImpl.parse('a: 1\na: 2\n');
+    expect(result.ok).toBe(true);
+  });
+});
+
+describe('stringify', () => {
+  it('returns the original source for unmodified documents', () => {
+    const doc = parseFixture('kitchen-sink.yml');
+    expect(doc.stringify()).toBe(doc.getOriginalSource());
+  });
+
+  it('serializes the AST after modification', () => {
+    const doc = parseFixture('kitchen-sink.yml');
+    doc.setValue('steps[0].name', 'build-renamed');
+    expect(doc.isModified()).toBe(true);
+    expect(doc.stringify()).toContain('build-renamed');
+  });
+});
+
+describe('getValue / has', () => {
+  const doc = parseFixture('kitchen-sink.yml');
+
+  it('reads top-level and nested values', () => {
+    expect(doc.getValue('microciVersion')).toBe('1');
+    expect(doc.getValue('steps[0].name')).toBe('build');
+    expect(doc.getValue('steps[1].description')).toBe('single-quoted scalar');
+    expect(doc.getValue('x-perimeter.airGap')).toBe(true);
+    expect(doc.getValue('steps[0].futureField.nested')).toBe(42);
+  });
+
+  it('reads multiline block scalars intact', () => {
+    const description = doc.getValue('steps[0].description');
+    expect(description).toContain('Multiline block script kept intact:');
+    expect(String(description)).toContain('cargo build --release');
+  });
+
+  it('accepts steps.N as steps[N]', () => {
+    expect(doc.getValue('steps.0.name')).toBe(doc.getValue('steps[0].name'));
+  });
+
+  it('resolves aliases on read', () => {
+    expect(doc.getValue('steps[1].run_as')).toBe('test');
+  });
+
+  it('returns deep copies that cannot corrupt the document', () => {
+    const steps = doc.getValue('steps') as Array<Record<string, unknown>>;
+    steps.length = 0;
+    expect(doc.getValue('steps[1].name')).toBe('test');
+  });
+
+  it('throws PathNotFoundError for missing paths', () => {
+    expect(() => doc.getValue('nope')).toThrow(PathNotFoundError);
+    expect(() => doc.getValue('steps[9].name')).toThrow(PathNotFoundError);
+    expect(() => doc.getValue('microciVersion.sub')).toThrow(PathNotFoundError);
+  });
+
+  it('has() reports existence without throwing', () => {
+    expect(doc.has('steps[0].name')).toBe(true);
+    expect(doc.has('steps[0].nope')).toBe(false);
+    expect(doc.has('steps.0')).toBe(true);
+  });
+});
+
+describe('setValue', () => {
+  it('edits scalars in place, preserving quoting style', () => {
+    const doc = parseFixture('kitchen-sink.yml');
+    doc.setValue('microciVersion', '2');
+    const out = doc.stringify();
+    expect(out).toContain('microciVersion: "2"'); // quotes preserved
+  });
+
+  it('edits nested scalars', () => {
+    const doc = parseFixture('kitchen-sink.yml');
+    doc.setValue('steps[1].description', 'rewritten');
+    expect(doc.getValue('steps[1].description')).toBe('rewritten');
+    expect(doc.stringify()).not.toContain('single-quoted scalar');
+  });
+
+  it('replaces scalars with collections', () => {
+    const doc = parseFixture('kitchen-sink.yml');
+    doc.setValue('steps[0].futureField.nested', { deep: [1, 2] });
+    expect(doc.getValue('steps[0].futureField.nested')).toEqual({ deep: [1, 2] });
+  });
+
+  it('rejects missing paths without corrupting the document', () => {
+    const doc = parseFixture('kitchen-sink.yml');
+    const before = doc.getOriginalSource();
+    expect(() => doc.setValue('steps[0].missing', 'x')).toThrow(PathNotFoundError);
+    expect(doc.isModified()).toBe(false);
+    expect(doc.stringify()).toBe(before);
+  });
+
+  it('rejects editing aliases', () => {
+    const doc = parseFixture('kitchen-sink.yml');
+    expect(() => doc.setValue('steps[1].run_as', 'other')).toThrow(OperationError);
+    expect(doc.isModified()).toBe(false);
+  });
+
+  it('rejects replacing the document root', () => {
+    const doc = parseFixture('kitchen-sink.yml');
+    expect(() => doc.setValue('', { steps: [] })).toThrow(OperationError);
+  });
+
+  it('rejects undefined values', () => {
+    const doc = parseFixture('kitchen-sink.yml');
+    expect(() => doc.setValue('steps[0].name', undefined)).toThrow(OperationError);
+  });
+
+  it('propagates PathParseError for malformed paths', () => {
+    const doc = parseFixture('kitchen-sink.yml');
+    expect(() => doc.setValue('steps[', 'x')).toThrow();
+  });
+});
+
+describe('preservation invariants', () => {
+  it('keeps unknown fields after edits elsewhere', () => {
+    const doc = parseFixture('kitchen-sink.yml');
+    doc.setValue('steps[0].only', 'develop');
+    const out = doc.stringify();
+    expect(out).toContain('x-perimeter:');
+    expect(out).toContain('airGap: true');
+    expect(out).toContain('futureField:');
+    expect(out).toContain('nested: 42');
+  });
+
+  it('keeps anchors, aliases and merge keys after edits elsewhere', () => {
+    const doc = parseFixture('kitchen-sink.yml');
+    doc.setValue('steps[0].name', 'build-v2');
+    const out = doc.stringify();
+    expect(out).toContain('&defaults');
+    expect(out).toContain('*defaults');
+    expect(out).toContain('&testUser');
+    expect(out).toContain('*testUser');
+    expect(out).toContain('<<:');
+  });
+
+  it('keeps comments after edits elsewhere', () => {
+    const doc = parseFixture('kitchen-sink.yml');
+    doc.setValue('steps[0].name', 'build-v2');
+    const out = doc.stringify();
+    expect(out).toContain('# Document header comment');
+    expect(out).toContain('# end-of-line comment on step name');
+    expect(out).toContain('# Full-line comment between sequence items.');
+  });
+});

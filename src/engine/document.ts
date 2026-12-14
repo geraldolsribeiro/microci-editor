@@ -1,0 +1,280 @@
+/**
+ * The YAML document engine core: parse, read, and write microCI
+ * configuration files through the `yaml` Document AST.
+ *
+ * Invariants (see AGENTS.md):
+ * - The AST is authoritative; never round-trip through JSON.
+ * - Scalars are edited in place to preserve style.
+ * - Invalid operations throw without mutating the document.
+ */
+
+import {
+  isAlias,
+  isMap,
+  isScalar,
+  isSeq,
+  parseDocument,
+  type Document,
+  type Node,
+  type Pair,
+  type Scalar,
+} from 'yaml';
+
+import {
+  OperationError,
+  PathNotFoundError,
+  PipelineParseError,
+  type ParseResult,
+} from './errors.js';
+import { childPath, formatPath, parsePath, type PathSegment } from './path.js';
+
+export interface PipelineDocument {
+  /** Original YAML source, retained for recovery and unchanged exports. */
+  getOriginalSource(): string;
+
+  /** Whether any mutating operation has been applied since parse. */
+  isModified(): boolean;
+
+  /** Parser warnings collected during parse (non-fatal). */
+  getWarnings(): readonly string[];
+
+  /** Serialize the document. Unmodified documents export their original source. */
+  stringify(): string;
+
+  /** Whether a path addresses an existing node. */
+  has(path: string): boolean;
+
+  /**
+   * Read the value at `path` as plain, alias-resolved JavaScript data
+   * (a deep copy; mutating it never affects the document).
+   *
+   * @throws {PathParseError} malformed path.
+   * @throws {PathNotFoundError} path does not exist.
+   * @throws {OperationError} path traverses an alias in a non-readable way.
+   */
+  getValue(path: string): unknown;
+
+  /**
+   * Set the value at an existing `path`. Primitive values edit the existing
+   * scalar node in place (preserving quoting style and comments); collections
+   * replace the node. The key must already exist — this method never creates
+   * keys, so it cannot corrupt or reshape the document by accident.
+   *
+   * @throws {PathParseError} malformed path.
+   * @throws {PathNotFoundError} path (including parent) does not exist.
+   * @throws {OperationError} target is an alias, or value is unsupported.
+   */
+  setValue(path: string, value: unknown): void;
+}
+
+export class PipelineDocumentImpl implements PipelineDocument {
+  readonly #doc: Document;
+  readonly #source: string;
+  #modified = false;
+
+  private constructor(source: string, doc: Document) {
+    this.#doc = doc;
+    this.#source = source;
+  }
+
+  /**
+   * Parse a YAML source into a {@link PipelineDocument}.
+   *
+   * Parse failures are reported as a value, never thrown.
+   */
+  static parse(source: string): ParseResult<PipelineDocument> {
+    // Duplicate keys are reported as warnings, not fatal errors: an editor
+    // must still be able to open and fix an imperfect file.
+    const doc = parseDocument(source, { uniqueKeys: false });
+    const first = doc.errors[0];
+    if (first !== undefined) {
+      const linePos = 'linePos' in first ? first.linePos : undefined;
+      const start = Array.isArray(linePos) ? linePos[0] : undefined;
+      return {
+        ok: false,
+        error: new PipelineParseError(first.message, start?.line, start?.col),
+      };
+    }
+    return { ok: true, document: new PipelineDocumentImpl(source, doc) };
+  }
+
+  getOriginalSource(): string {
+    return this.#source;
+  }
+
+  isModified(): boolean {
+    return this.#modified;
+  }
+
+  getWarnings(): readonly string[] {
+    return this.#doc.warnings.map((warning) => String(warning.message));
+  }
+
+  stringify(): string {
+    return this.#modified ? this.#doc.toString() : this.#source;
+  }
+
+  has(path: string): boolean {
+    try {
+      this.#walk(parsePath(path), false);
+      return true;
+    } catch (error) {
+      if (error instanceof PathNotFoundError) return false;
+      throw error;
+    }
+  }
+
+  getValue(path: string): unknown {
+    const node = this.#walk(parsePath(path), true);
+    return nodeToPlain(node, this.#doc);
+  }
+
+  setValue(path: string, value: unknown): void {
+    const segments = parsePath(path);
+    if (segments.length === 0) {
+      throw new OperationError('Cannot replace the document root; use a path to a node.');
+    }
+    if (value === undefined) {
+      throw new OperationError(`Cannot set undefined at "${path}".`);
+    }
+
+    const parent = this.#walk(segments.slice(0, -1), false);
+    const last = segments[segments.length - 1] as PathSegment;
+    const pathSoFar = childPath(formatPath(segments.slice(0, -1)), last);
+    const child = this.#childOf(parent, last, pathSoFar);
+
+    if (child === undefined) {
+      throw new PathNotFoundError(path, 'no such key or index');
+    }
+    if (isAlias(child)) {
+      throw new OperationError(
+        `Cannot edit "${path}": it is an alias. Edit the anchor definition instead.`,
+      );
+    }
+
+    if (isScalar(child) && isPrimitive(value)) {
+      // Edit the scalar in place: preserves quoting style and comments.
+      (child as Scalar).value = value;
+    } else {
+      const replacement = this.#doc.createNode(value);
+      if (isMap(parent)) {
+        const pair = this.#findPair(parent, last);
+        if (pair === undefined) throw new PathNotFoundError(path, 'no such key');
+        pair.value = replacement;
+      } else if (isSeq(parent)) {
+        const index = this.#seqIndexOf(parent, last, pathSoFar);
+        parent.items[index] = replacement;
+      } else {
+        throw new PathNotFoundError(path, 'unreachable');
+      }
+    }
+
+    this.#markModified();
+  }
+
+  #markModified(): void {
+    this.#modified = true;
+  }
+
+  /** Resolve a path to its node. `allowAlias` follows aliases (read-only use). */
+  #walk(segments: readonly PathSegment[], allowAlias: boolean): Node {
+    let current: Node | null = this.#doc.contents;
+
+    for (const [n, segment] of segments.entries()) {
+      const soFar = formatPath(segments.slice(0, n + 1));
+      const target =
+        allowAlias && isAlias(current)
+          ? (current.resolve(this.#doc) ?? null)
+          : current;
+
+      if (target === null || target === undefined) {
+        throw new PathNotFoundError(soFar, 'node is empty');
+      }
+
+      if (isMap(target)) {
+        const pair = this.#findPair(target, segment);
+        if (pair === undefined) {
+          throw new PathNotFoundError(soFar, 'no such key');
+        }
+        current = (pair.value as Node | null | undefined) ?? null;
+      } else if (isSeq(target)) {
+        const index = this.#seqIndexOf(target, segment, soFar);
+        const item = target.items[index] as Node | undefined;
+        if (item === undefined) {
+          throw new PathNotFoundError(soFar, `sequence has only ${target.items.length} item(s)`);
+        }
+        current = item;
+      } else {
+        throw new PathNotFoundError(
+          soFar,
+          `cannot look up "${segmentLabel(segment)}" inside a scalar`,
+        );
+      }
+    }
+
+    if (current === null || current === undefined) {
+      throw new PathNotFoundError(formatPath(segments), 'node is empty');
+    }
+    return current;
+  }
+
+  #childOf(parent: Node, segment: PathSegment, pathSoFar: string): Node | undefined {
+    if (isMap(parent)) {
+      return (this.#findPair(parent, segment)?.value as Node | null | undefined) ?? undefined;
+    }
+    if (isSeq(parent)) {
+      try {
+        const index = this.#seqIndexOf(parent, segment, pathSoFar);
+        return parent.items[index] as Node | undefined;
+      } catch (error) {
+        if (error instanceof PathNotFoundError) return undefined;
+        throw error;
+      }
+    }
+    throw new PathNotFoundError(pathSoFar, 'parent is not a mapping or sequence');
+  }
+
+  #findPair(map: { items: Pair[] }, segment: PathSegment): Pair | undefined {
+    if (segment.type !== 'key') return undefined;
+    return map.items.find(
+      (pair) => pair.key !== null && isScalar(pair.key) && pair.key.value === segment.name,
+    );
+  }
+
+  #seqIndexOf(seq: { items: unknown[] }, segment: PathSegment, pathSoFar: string): number {
+    let index: number;
+    if (segment.type === 'index') {
+      index = segment.index;
+    } else if (/^\d+$/.test(segment.name)) {
+      // `steps.0` is accepted as an alias for `steps[0]`.
+      index = Number.parseInt(segment.name, 10);
+    } else {
+      throw new PathNotFoundError(pathSoFar, 'cannot use a name key on a sequence');
+    }
+    if (index < 0 || index >= seq.items.length) {
+      throw new PathNotFoundError(pathSoFar, `index ${index} out of range (0..${seq.items.length - 1})`);
+    }
+    return index;
+  }
+}
+
+function isPrimitive(value: unknown): boolean {
+  return (
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'boolean'
+  );
+}
+
+function segmentLabel(segment: PathSegment): string {
+  return segment.type === 'key' ? segment.name : `[${segment.index}]`;
+}
+
+/** Convert a node to plain, alias-resolved JavaScript data (deep copy). */
+function nodeToPlain(node: Node, doc: Document): unknown {
+  return node.toJS(doc, {
+    maxAliasCount: Number.POSITIVE_INFINITY,
+    mapAsMap: false,
+  });
+}

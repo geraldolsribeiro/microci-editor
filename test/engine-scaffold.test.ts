@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { ENGINE_NAME } from '../src/engine/index.js';
+import { PipelineDocumentImpl, parsePath } from '../src/engine/index.js';
 
-describe('engine scaffold', () => {
-  it('exposes the engine module', () => {
-    expect(ENGINE_NAME).toBe('microci-editor/engine');
+describe('engine public API', () => {
+  it('exports the document engine and path parser', () => {
+    expect(typeof PipelineDocumentImpl.parse).toBe('function');
+    expect(parsePath('steps[0].name')).toHaveLength(3);
   });
 });

@@ -5,4 +5,18 @@
  * This module must never import React or browser APIs.
  */
 
-export const ENGINE_NAME = 'microci-editor/engine';
+export { PipelineDocumentImpl, type PipelineDocument } from './document.js';
+export {
+  OperationError,
+  PathNotFoundError,
+  PipelineParseError,
+  type ParseResult,
+  type ValidationIssue,
+} from './errors.js';
+export {
+  PathParseError,
+  childPath,
+  formatPath,
+  parsePath,
+  type PathSegment,
+} from './path.js';
