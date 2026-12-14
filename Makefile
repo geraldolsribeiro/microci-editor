@@ -13,7 +13,7 @@ MAKEFLAGS += --no-builtin-rules
 
 .DELETE_ON_ERROR:
 
-.PHONY: help install run test test-watch typecheck check build dist preview lint clean distclean
+.PHONY: help install run test test-watch typecheck check build dist preview lint e2e clean distclean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -29,6 +29,9 @@ test: ## Run the test suite once (Vitest)
 
 test-watch: ## Run the test suite in watch mode
 	npm run test:watch
+
+e2e: ## Run Playwright end-to-end smoke tests
+	npm run e2e
 
 typecheck: ## Type-check without emitting (tsc --noEmit)
 	npm run typecheck

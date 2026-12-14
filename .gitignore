@@ -2,5 +2,9 @@ node_modules/
 dist/
 coverage/
 
+# Playwright:
+test-results/
+playwright-report/
+
 # Mac stuff:
 .DS_Store

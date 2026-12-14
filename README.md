@@ -97,10 +97,12 @@ npm install
 npm run typecheck   # tsc --noEmit (strict)
 npm test            # vitest run
 npm run test:ui     # vitest with browser UI (live feedback while developing)
+npm run e2e         # playwright smoke tests (first run: npx playwright install chromium)
 ```
 
 Tests live in `test/` and share fixtures in `test/fixtures/`, including the
-repository's real `.microCI.yml` as a real-world fixture.
+repository's real `.microCI.yml` as a real-world fixture. End-to-end smoke
+tests live in `e2e/` and boot the Vite dev server automatically.
 
 ## License
 
