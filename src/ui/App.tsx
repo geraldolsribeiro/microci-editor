@@ -1,9 +1,17 @@
-import { PipelineDocumentImpl } from '../engine/index.js';
+import { useEffect, useMemo, useState } from 'react';
 
-const DEMO_SOURCE = [
+import {
+  type PipelineDocument,
+  PipelineDocumentImpl,
+  type ParseResult,
+} from '../engine/index.js';
+import { createBrowserStorage, loadDraft, saveDraft } from './draft-store.js';
+import { YamlEditor } from './YamlEditor.js';
+
+const DEFAULT_SOURCE = [
+  '# Your pipeline. Your perimeter.',
   'microciVersion: "1"',
   'steps:',
-  '  # The first step of the demo pipeline.',
   '  - name: build',
   '    description: |',
   '      Build the artifact.',
@@ -13,34 +21,81 @@ const DEMO_SOURCE = [
   '',
 ].join('\n');
 
+const browserStorage = createBrowserStorage();
+
 /**
- * Minimal app shell: parses the demo pipeline with the engine and renders
- * what it finds. Replaced by the real editor UI in later phases.
+ * App shell: YAML editor on the left, live pipeline summary on the right.
+ * Edits are saved to localStorage as a draft.
  */
 export function App() {
-  const result = PipelineDocumentImpl.parse(DEMO_SOURCE);
+  const [source, setSource] = useState<string>(
+    () => loadDraft(browserStorage)?.source ?? DEFAULT_SOURCE,
+  );
 
-  if (!result.ok) {
-    return (
-      <main>
-        <h1>microCI Editor</h1>
-        <p role="alert">Parse error: {result.error.message}</p>
-      </main>
-    );
-  }
+  useEffect(() => {
+    saveDraft(browserStorage, source);
+  }, [source]);
 
-  const doc = result.document;
-  const steps = doc.getSteps();
+  const parseResult = useMemo(
+    () => PipelineDocumentImpl.parse(source),
+    [source],
+  );
 
   return (
-    <main>
-      <h1>microCI Editor</h1>
-      <p>Engine smoke test — {steps.length} step(s) found:</p>
-      <ol>
+    <main className="app">
+      <header className="app-header">
+        <h1>microCI Editor</h1>
+        <p className="tagline">Your pipeline. Your perimeter. Your editor.</p>
+      </header>
+
+      <div className="app-body">
+        <section className="editor-pane" aria-label="YAML editor">
+          <YamlEditor value={source} onValueChange={setSource} />
+        </section>
+
+        <section className="summary-pane" aria-label="Pipeline summary">
+          <ParseStatus result={parseResult} />
+          {parseResult.ok && <StepSummary document={parseResult.document} />}
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function ParseStatus({ result }: { result: ParseResult<PipelineDocument> }) {
+  if (!result.ok) {
+    const { line, column } = result.error;
+    return (
+      <p className="parse-error" role="alert">
+        Parse error{line !== undefined ? ` at line ${line}, column ${column ?? '?'}` : ''}:{' '}
+        {result.error.message}
+      </p>
+    );
+  }
+  const warnings = result.document.getWarnings();
+  if (warnings.length > 0) {
+    return (
+      <p className="parse-warnings" role="status">
+        {warnings.length} warning(s): {warnings[0]}
+      </p>
+    );
+  }
+  return <p className="parse-ok" role="status">Document OK</p>;
+}
+
+function StepSummary({ document: doc }: { document: PipelineDocument }) {
+  const steps = doc.getSteps();
+  if (steps.length === 0) {
+    return <p className="steps-empty">No steps yet.</p>;
+  }
+  return (
+    <>
+      <h2>Steps ({steps.length})</h2>
+      <ol className="step-list">
         {steps.map((step) => (
           <li key={step.index}>{step.name ?? '(unnamed)'}</li>
         ))}
       </ol>
-    </main>
+    </>
   );
 }

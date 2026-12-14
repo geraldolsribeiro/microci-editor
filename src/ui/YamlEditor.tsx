@@ -1,0 +1,75 @@
+import { useEffect, useRef } from 'react';
+import { yaml } from '@codemirror/lang-yaml';
+import { EditorState, type Extension } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
+import { basicSetup } from 'codemirror';
+
+interface YamlEditorProps {
+  value: string;
+  onValueChange: (value: string) => void;
+  /** Accessible label for the editor region. */
+  ariaLabel?: string;
+}
+
+/**
+ * CodeMirror 6 YAML editor with two-way binding.
+ *
+ * The parent owns the source string; this component reports every local
+ * edit through `onValueChange` and replaces its document when the parent
+ * changes the value from the outside.
+ */
+export function YamlEditor({ value, onValueChange, ariaLabel = 'YAML source' }: YamlEditorProps) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<EditorView | null>(null);
+  const valueRef = useRef(value);
+  const onValueChangeRef = useRef(onValueChange);
+  valueRef.current = value;
+  onValueChangeRef.current = onValueChange;
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+
+    const extensions: Extension[] = [
+      basicSetup,
+      yaml(),
+      EditorView.lineWrapping,
+      EditorView.updateListener.of((update) => {
+        if (update.docChanged) {
+          onValueChangeRef.current(update.state.doc.toString());
+        }
+      }),
+    ];
+
+    const view = new EditorView({
+      state: EditorState.create({ doc: valueRef.current, extensions }),
+      parent: host,
+    });
+    viewRef.current = view;
+
+    return () => {
+      view.destroy();
+      viewRef.current = null;
+    };
+    // The editor is created once; `value` syncs through the effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    if (view.state.doc.toString() === value) return;
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: value },
+    });
+  }, [value]);
+
+  return (
+    <div
+      ref={hostRef}
+      className="yaml-editor"
+      role="region"
+      aria-label={ariaLabel}
+    />
+  );
+}

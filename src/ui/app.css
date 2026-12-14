@@ -1,0 +1,89 @@
+/* Interim styles until shadcn/ui + Tailwind land in Phase 6f. */
+
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #16181d);
+  --fg: light-dark(#1a1d23, #e6e8ee);
+  --muted: light-dark(#5b6270, #9aa2b1);
+  --border: light-dark(#d8dce3, #2c313a);
+  --error: light-dark(#b3261e, #f2b8b5);
+  --warn: light-dark(#8a6d00, #e6c766);
+  --ok: light-dark(#1b6e2a, #7dd98a);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.app-header {
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.app-header h1 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.tagline {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.app-body {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  flex: 1;
+  min-height: 0;
+}
+
+.editor-pane {
+  min-height: 0;
+  border-right: 1px solid var(--border);
+}
+
+.yaml-editor {
+  height: 100%;
+  font-size: 0.85rem;
+}
+
+.summary-pane {
+  padding: 0.75rem 1rem;
+  overflow: auto;
+}
+
+.step-list {
+  margin: 0.25rem 0;
+  padding-left: 1.5rem;
+}
+
+.parse-error {
+  color: var(--error);
+  white-space: pre-wrap;
+}
+
+.parse-warnings {
+  color: var(--warn);
+}
+
+.parse-ok {
+  color: var(--ok);
+}
+
+.steps-empty {
+  color: var(--muted);
+}
