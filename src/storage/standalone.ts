@@ -29,6 +29,14 @@ export const DEFAULT_SOURCE = [
   '',
 ].join('\n');
 
+/** Source used by "New configuration": a minimal, valid pipeline. */
+export const NEW_CONFIG_SOURCE = [
+  '# New microCI pipeline',
+  'microciVersion: "1"',
+  'steps: []',
+  '',
+].join('\n');
+
 export interface StandaloneStorageOptions {
   identity?: string;
   filename?: string;

@@ -89,6 +89,7 @@ export class EditorController {
     this.applyCommand = this.applyCommand.bind(this);
     this.clearActionError = this.clearActionError.bind(this);
     this.openConfiguration = this.openConfiguration.bind(this);
+    this.reportError = this.reportError.bind(this);
   }
 
   subscribe(listener: () => void): () => void {
@@ -249,6 +250,12 @@ export class EditorController {
       this.#notify();
     }
     return this.#source === this.#lastSavedSource;
+  }
+
+  /** Surface an action error (e.g. a rejected import) in the status bar. */
+  reportError(message: string): void {
+    this.#actionError = message;
+    this.#notify();
   }
 
   /** Clear the last action error (e.g. after the user fixed the YAML). */

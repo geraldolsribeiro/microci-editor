@@ -11,6 +11,8 @@ export interface DraftStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
+  /** Keys currently stored (for "clear all drafts"); empty when unsupported. */
+  allKeys?(): readonly string[];
 }
 
 export interface Draft {
@@ -128,6 +130,30 @@ export function clearLegacyDraft(storage: DraftStorage): void {
   }
 }
 
+const DRAFT_KEY_PREFIX = 'microci-editor:draft:';
+
+/**
+ * Remove every draft (all modes/identities) plus the legacy slot.
+ * Returns how many keys were removed. Requires `allKeys` support; returns 0
+ * for storages that cannot enumerate.
+ */
+export function clearAllDrafts(storage: DraftStorage): number {
+  const keys = storage.allKeys?.();
+  if (keys === undefined) return 0;
+  let removed = 0;
+  for (const key of keys) {
+    if (key === LEGACY_DRAFT_KEY || key.startsWith(DRAFT_KEY_PREFIX)) {
+      try {
+        storage.removeItem(key);
+        removed += 1;
+      } catch {
+        // Best effort per key.
+      }
+    }
+  }
+  return removed;
+}
+
 function parseDraft(raw: string): Draft | null {
   let parsed: unknown;
   try {
@@ -175,6 +201,18 @@ export function createBrowserStorage(): DraftStorage {
         window.localStorage.removeItem(key);
       } catch {
         // Best effort.
+      }
+    },
+    allKeys() {
+      try {
+        const keys: string[] = [];
+        for (let i = 0; i < window.localStorage.length; i += 1) {
+          const key = window.localStorage.key(i);
+          if (key !== null) keys.push(key);
+        }
+        return keys;
+      } catch {
+        return [];
       }
     },
   };
