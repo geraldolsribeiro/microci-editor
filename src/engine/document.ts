@@ -10,15 +10,21 @@
 
 import {
   isAlias,
+  isCollection,
   isMap,
   isScalar,
   isSeq,
   parseDocument,
+  stringify,
+  YAMLMap,
   type Document,
   type Node,
   type Pair,
   type Scalar,
+  type YAMLSeq,
 } from 'yaml';
+
+import { cloneNode } from './node-clone.js';
 
 import {
   OperationError,
@@ -65,6 +71,35 @@ export interface PipelineDocument {
    * @throws {OperationError} target is an alias, or value is unsupported.
    */
   setValue(path: string, value: unknown): void;
+
+  // ---- pipeline steps ----
+
+  /** Read-only summary of `steps`, in document order. */
+  getSteps(): readonly StepSummary[];
+
+  /**
+   * Adds a step to `steps`. `name` and `description` keys are placed first,
+   * in that order, regardless of the order in `step`.
+   */
+  addStep(step: Record<string, unknown>, atIndex?: number): void;
+
+  /** Removes the step at `index`. Throws if the index is out of range. */
+  removeStep(index: number): void;
+
+  /**
+   * Inserts a deep copy of the step at `index` directly after it.
+   * Anchors inside the copy are stripped.
+   */
+  duplicateStep(index: number): void;
+
+  /** Moves the step at `from` to position `to` (index in the array after removal). */
+  moveStep(from: number, to: number): void;
+}
+
+/** Read-only summary of a pipeline step. */
+export interface StepSummary {
+  readonly index: number;
+  readonly name: string | undefined;
 }
 
 export class PipelineDocumentImpl implements PipelineDocument {
@@ -172,6 +207,89 @@ export class PipelineDocumentImpl implements PipelineDocument {
     this.#markModified();
   }
 
+  // ---- pipeline steps ----
+
+  getSteps(): readonly StepSummary[] {
+    const seq = this.#tryStepsSeq();
+    if (!seq) return [];
+    return seq.items.map((item, index) => ({
+      index,
+      name: stepName(item),
+    }));
+  }
+
+  addStep(step: Record<string, unknown>, atIndex?: number): void {
+    const seq = this.#requireStepsSeq();
+    const map = new YAMLMap();
+    const preferred = ['name', 'description'].filter((key) => key in step);
+    const ordered: ReadonlyArray<readonly [string, unknown]> = [
+      ...preferred.map((key) => [key, step[key]] as const),
+      ...Object.entries(step).filter(([key]) => !preferred.includes(key)),
+    ];
+    for (const [key, value] of ordered) {
+      map.set(this.#doc.createNode(key), this.#doc.createNode(value));
+    }
+    const index = atIndex ?? seq.items.length;
+    this.#assertStepIndex(seq, index, true);
+    seq.items.splice(index, 0, map);
+    this.#markModified();
+  }
+
+  removeStep(index: number): void {
+    const seq = this.#requireStepsSeq();
+    this.#assertStepIndex(seq, index, false);
+    seq.items.splice(index, 1);
+    this.#markModified();
+  }
+
+  duplicateStep(index: number): void {
+    const seq = this.#requireStepsSeq();
+    this.#assertStepIndex(seq, index, false);
+    const item = seq.items[index] as Node;
+    if (isAlias(item)) {
+      throw new OperationError(`Cannot duplicate the alias at steps.${index}.`);
+    }
+    seq.items.splice(index + 1, 0, cloneNode(item));
+    this.#markModified();
+  }
+
+  moveStep(from: number, to: number): void {
+    const seq = this.#requireStepsSeq();
+    this.#assertStepIndex(seq, from, false);
+    this.#assertStepIndex(seq, to, false);
+    if (from === to) return;
+    const [item] = seq.items.splice(from, 1) as Node[];
+    seq.items.splice(to, 0, item);
+    this.#markModified();
+  }
+
+  #tryStepsSeq(): YAMLSeq | null {
+    const root = this.#doc.contents;
+    if (!isMap(root)) return null;
+    const steps = root.get('steps', true);
+    return isSeq(steps) ? steps : null;
+  }
+
+  #requireStepsSeq(): YAMLSeq {
+    const seq = this.#tryStepsSeq();
+    if (!seq) {
+      throw new OperationError("Document has no 'steps' sequence to operate on.");
+    }
+    return seq;
+  }
+
+  #assertStepIndex(seq: YAMLSeq, index: number, insertAllowed: boolean): void {
+    if (!Number.isInteger(index)) {
+      throw new OperationError(`Step index must be an integer, got: ${index}.`);
+    }
+    const max = insertAllowed ? seq.items.length : seq.items.length - 1;
+    if (index < 0 || index > max) {
+      throw new OperationError(
+        `Step index ${index} is out of range (0..${Math.max(max, 0)}).`,
+      );
+    }
+  }
+
   #markModified(): void {
     this.#modified = true;
   }
@@ -277,4 +395,13 @@ function nodeToPlain(node: Node, doc: Document): unknown {
     maxAliasCount: Number.POSITIVE_INFINITY,
     mapAsMap: false,
   });
+}
+
+function stepName(item: unknown): string | undefined {
+  if (!isMap(item)) return undefined;
+  const name = item.get('name', true);
+  if (name !== null && name !== undefined && 'value' in name && !isCollection(name)) {
+    return String(name.value);
+  }
+  return undefined;
 }
