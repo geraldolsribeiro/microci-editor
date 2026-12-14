@@ -160,6 +160,92 @@ describe('setValue', () => {
   });
 });
 
+describe('removeKey', () => {
+  it('removes a mapping key without touching siblings', () => {
+    const doc = parseFixture('kitchen-sink.yml');
+    doc.removeKey('steps[0].description');
+    expect(doc.has('steps[0].description')).toBe(false);
+    expect(doc.getValue('steps[0].name')).toBe(doc.getValue('steps[0].name'));
+    expect(doc.isModified()).toBe(true);
+  });
+
+  it('removes the key together with comments attached to it', () => {
+    const doc = PipelineDocumentImpl.parse(
+      ['steps:', '  - # trailing note', '    name: build', '    # about run', '    run: make', '    only: main', ''].join('\n'),
+    );
+    if (!doc.ok) throw doc.error;
+    doc.document.removeKey('steps[0].run');
+    const out = doc.document.stringify();
+    expect(out).not.toContain('# about run');
+    expect(out).toContain('name: build');
+    expect(out).toContain('only: main');
+    expect(out).toContain('# trailing note');
+  });
+
+  it('throws PathNotFoundError for absent keys', () => {
+    const doc = parseFixture('kitchen-sink.yml');
+    const before = doc.getOriginalSource();
+    expect(() => doc.removeKey('steps[0].nope')).toThrow(PathNotFoundError);
+    expect(doc.isModified()).toBe(false);
+    expect(doc.stringify()).toBe(before);
+  });
+
+  it('refuses to remove the root', () => {
+    const doc = parseFixture('kitchen-sink.yml');
+    expect(() => doc.removeKey('')).toThrow(OperationError);
+  });
+
+  it('propagates PathParseError for malformed paths', () => {
+    const doc = parseFixture('kitchen-sink.yml');
+    expect(() => doc.removeKey('steps[')).toThrow();
+  });
+});
+
+describe('setOrCreate', () => {
+  it('creates a new mapping key at the end', () => {
+    const doc = parseFixture('kitchen-sink.yml');
+    doc.setOrCreate('steps[0].extraNote', 'hello');
+    expect(doc.getValue('steps[0].extraNote')).toBe('hello');
+    const out = doc.stringify();
+    expect(out).toContain('extraNote: hello');
+    expect(out).toContain('name: build');
+  });
+
+  it('delegates to setValue when the key already exists', () => {
+    const doc = parseFixture('kitchen-sink.yml');
+    doc.setOrCreate('steps[0].only', 'main');
+    expect(doc.getValue('steps[0].only')).toBe('main');
+  });
+
+  it('creates nested keys when the parent exists', () => {
+    const result = PipelineDocumentImpl.parse(
+      ['steps:', '  - name: build', '    docker:', '      platform: linux', ''].join('\n'),
+    );
+    if (!result.ok) throw result.error;
+    const doc = result.document;
+    doc.setOrCreate('steps[0].docker.image', 'alpine');
+    expect(doc.getValue('steps[0].docker.image')).toBe('alpine');
+    expect(doc.stringify()).toContain('image: alpine');
+  });
+
+  it('rejects creating keys under a non-mapping parent', () => {
+    const doc = parseFixture('kitchen-sink.yml');
+    expect(() => doc.setOrCreate('steps[0].name.deeper', 'x')).toThrow(OperationError);
+  });
+
+  it('throws PathNotFoundError when the parent does not exist', () => {
+    const doc = parseFixture('kitchen-sink.yml');
+    expect(() => doc.setOrCreate('steps[0].nope.deeper', 'x')).toThrow(PathNotFoundError);
+    expect(doc.isModified()).toBe(false);
+  });
+
+  it('refuses undefined values and the root', () => {
+    const doc = parseFixture('kitchen-sink.yml');
+    expect(() => doc.setOrCreate('', 'x')).toThrow(OperationError);
+    expect(() => doc.setOrCreate('steps[0].nope', undefined)).toThrow(OperationError);
+  });
+});
+
 describe('preservation invariants', () => {
   it('keeps unknown fields after edits elsewhere', () => {
     const doc = parseFixture('kitchen-sink.yml');

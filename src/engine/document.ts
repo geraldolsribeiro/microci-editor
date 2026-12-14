@@ -12,6 +12,7 @@ import {
   isAlias,
   isCollection,
   isMap,
+  Pair,
   isScalar,
   isSeq,
   parseDocument,
@@ -21,7 +22,6 @@ import {
   YAMLWarning,
   type Document,
   type Node,
-  type Pair,
   type Scalar,
 } from 'yaml';
 
@@ -82,6 +82,29 @@ export interface PipelineDocument {
    * @throws {OperationError} target is an alias, or value is unsupported.
    */
   setValue(path: string, value: unknown): void;
+
+  /**
+   * Set the value at `path`, creating the mapping key when it does not exist.
+   * When the path already exists this behaves exactly like `setValue`.
+   * New keys are appended at the end of their mapping; sequence parents are
+   * rejected because creating list items is `addStep`/`duplicateStep`'s job.
+   *
+   * @throws {PathParseError} malformed path.
+   * @throws {PathNotFoundError} the parent path does not exist.
+   * @throws {OperationError} parent is not a mapping, or value is unsupported.
+   */
+  setOrCreate(path: string, value: unknown): void;
+
+  /**
+   * Remove the mapping key (or sequence item) at `path`. The entry, its
+   * value, and any comments attached to it are removed together; sibling
+   * entries keep their order, comments, and formatting.
+   *
+   * @throws {PathParseError} malformed path.
+   * @throws {PathNotFoundError} the key does not exist.
+   * @throws {OperationError} path is the document root or an alias.
+   */
+  removeKey(path: string): void;
 
   // ---- pipeline steps ----
 
@@ -280,6 +303,62 @@ export class PipelineDocumentImpl implements PipelineDocument {
       } else {
         throw new PathNotFoundError(path, 'unreachable');
       }
+    }
+
+    this.#markModified();
+  }
+
+  setOrCreate(path: string, value: unknown): void {
+    const segments = parsePath(path);
+    if (segments.length === 0) {
+      throw new OperationError('Cannot replace the document root; use a path to a node.');
+    }
+    if (value === undefined) {
+      throw new OperationError(`Cannot set undefined at "${path}".`);
+    }
+
+    const parent = this.#walk(segments.slice(0, -1), false);
+    if (!isMap(parent)) {
+      throw new OperationError(
+        `Cannot create "${path}": its parent is not a mapping.`,
+      );
+    }
+
+    const last = segments[segments.length - 1] as PathSegment;
+    const pathSoFar = childPath(formatPath(segments.slice(0, -1)), last);
+    if (this.#childOf(parent, last, pathSoFar) !== undefined) {
+      this.setValue(path, value);
+      return;
+    }
+
+    if (last.type !== 'key') {
+      throw new OperationError(`Cannot create sequence index "${pathSoFar}".`);
+    }
+
+    const items = parent.items as Pair[];
+    items.push(new Pair(this.#doc.createNode(last.name), this.#doc.createNode(value)));
+    this.#markModified();
+  }
+
+  removeKey(path: string): void {
+    const segments = parsePath(path);
+    if (segments.length === 0) {
+      throw new OperationError('Cannot remove the document root.');
+    }
+    const parent = this.#walk(segments.slice(0, -1), false);
+    const last = segments[segments.length - 1] as PathSegment;
+    const pathSoFar = childPath(formatPath(segments.slice(0, -1)), last);
+
+    if (isMap(parent)) {
+      const pair = this.#findPair(parent, last);
+      if (pair === undefined) throw new PathNotFoundError(path, 'no such key');
+      const items = parent.items as Pair[];
+      items.splice(items.indexOf(pair), 1);
+    } else if (isSeq(parent)) {
+      const index = this.#seqIndexOf(parent, last, pathSoFar);
+      parent.items.splice(index, 1);
+    } else {
+      throw new PathNotFoundError(path, 'unreachable');
     }
 
     this.#markModified();
