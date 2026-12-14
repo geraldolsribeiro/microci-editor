@@ -242,3 +242,97 @@ describe('toPlain', () => {
     expect(result.document.toPlain()).toBeNull();
   });
 });
+
+describe('source fidelity & safety limits', () => {
+  it('returns the original source byte-for-byte when unmodified', () => {
+    const source = readFixture('kitchen-sink.yml');
+    const doc = parseFixture('kitchen-sink.yml');
+    expect(doc.isModified()).toBe(false);
+    expect(doc.stringify()).toBe(source);
+  });
+
+  it('refuses to parse sources above the size cap', () => {
+    const oversize = `# pad\n${'x'.repeat(PipelineDocumentImpl.MAX_SOURCE_BYTES + 1)}`;
+    const result = PipelineDocumentImpl.parse(oversize);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toBeInstanceOf(PipelineParseError);
+      expect(result.error.message).toMatch(/maximum size/);
+    }
+  });
+
+  it('refuses alias graphs that exceed the resolution cap', () => {
+    const items = Array.from({ length: 20 }, () => '  - *base').join('\n');
+    const source = `base: &base { x: 1 }\nsteps:\n${items}\n`;
+    const doc = parseSource(source);
+    // Below the cap: resolves fine.
+    expect(doc.toPlain(100)).not.toBeNull();
+    // Above the cap: refused without mutating the document.
+    expect(() => doc.toPlain(5)).toThrow(OperationError);
+    expect(doc.isModified()).toBe(false);
+  });
+});
+
+describe('comment policies for destructive operations', () => {
+  it('removeStep drops a middle step together with its comments', () => {
+    const source = [
+      'steps:',
+      '  # Note for the first step.',
+      '  - name: first',
+      '    run: echo one',
+      '  # Note for the second step.',
+      '  - name: second',
+      '    run: echo two',
+      '  # Note for the third step.',
+      '  - name: third',
+      '    run: echo three',
+      '',
+    ].join('\n');
+    const doc = parseSource(source);
+    doc.removeStep(1);
+    const out = doc.stringify();
+    expect(out).not.toContain('Note for the second step.');
+    expect(out).not.toContain('name: second');
+    // Comments attached to surviving steps are untouched.
+    expect(out).toContain('Note for the first step.');
+    expect(out).toContain('Note for the third step.');
+    expect(doc.getComment('steps.1')?.commentBefore).toBe(
+      'Note for the third step.',
+    );
+  });
+
+  it('removeStep leaves the sequence-head comment behind (known limitation)', () => {
+    // A comment before the first sequence item is stored on the sequence
+    // node itself; removing that first step cannot carry it away.
+    const source = [
+      'steps:',
+      '  # Head comment.',
+      '  - name: only',
+      '',
+    ].join('\n');
+    const doc = parseSource(source);
+    doc.removeStep(0);
+    expect(doc.stringify()).toContain('# Head comment.');
+    expect(doc.getComment('steps')?.commentBefore).toBe('Head comment.');
+  });
+
+  it('duplicateStep copies the comments attached to the step it clones', () => {
+    const source = [
+      'steps:',
+      '  - name: first',
+      '    # Inline note on the run command.',
+      '    run: echo one',
+      '',
+    ].join('\n');
+    const doc = parseSource(source);
+    doc.duplicateStep(0);
+    const out = doc.stringify();
+    expect(out.match(/Inline note on the run command\./g)).toHaveLength(2);
+  });
+});
+
+function parseSource(source: string) {
+  const result = PipelineDocumentImpl.parse(source);
+  if (!result.ok) throw result.error;
+  return result.document;
+}

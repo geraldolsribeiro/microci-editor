@@ -46,7 +46,14 @@ export interface PipelineDocument {
   getWarnings(): readonly string[];
 
   /** The whole document as plain, alias-resolved JavaScript data. */
-  toPlain(): unknown;
+  /**
+   * Convert the document to plain, alias-resolved JavaScript data.
+   *
+   * @param aliasLimit Optional cap on alias resolutions (defaults to
+   *   {@link PipelineDocumentImpl.MAX_ALIAS_RESOLUTIONS}); exceeded caps
+   *   throw {@link OperationError} without mutating the document.
+   */
+  toPlain(aliasLimit?: number): unknown;
 
   /** Serialize the document. Unmodified documents export their original source. */
   stringify(): string;
@@ -147,6 +154,19 @@ export interface CommentInput {
 }
 
 export class PipelineDocumentImpl implements PipelineDocument {
+  /**
+   * Hard cap on accepted source size. Configurations are small text files;
+   * this bounds parsing cost against untrusted input.
+   */
+  static readonly MAX_SOURCE_BYTES = 2 * 1024 * 1024;
+
+  /**
+   * Cap on alias resolutions during `toJS` conversion. Deeply recursive
+   * alias graphs cannot expand infinitely (YAML rejects circular merges),
+   * but the cap keeps a hostile file from exhausting memory.
+   */
+  static readonly MAX_ALIAS_RESOLUTIONS = 100_000;
+
   readonly #doc: Document;
   readonly #source: string;
   #modified = false;
@@ -162,6 +182,15 @@ export class PipelineDocumentImpl implements PipelineDocument {
    * Parse failures are reported as a value, never thrown.
    */
   static parse(source: string): ParseResult<PipelineDocument> {
+    const bytes = new TextEncoder().encode(source).length;
+    if (bytes > PipelineDocumentImpl.MAX_SOURCE_BYTES) {
+      return {
+        ok: false,
+        error: new PipelineParseError(
+          `Source exceeds the maximum size of ${PipelineDocumentImpl.MAX_SOURCE_BYTES} bytes.`,
+        ),
+      };
+    }
     // Duplicate keys are reported as warnings, not fatal errors: an editor
     // must still be able to open and fix an imperfect file.
     const doc = parseDocument(source, { uniqueKeys: false });
@@ -190,10 +219,8 @@ export class PipelineDocumentImpl implements PipelineDocument {
     return this.#doc.warnings.map((warning) => String(warning.message));
   }
 
-  toPlain(): unknown {
-    const contents = this.#doc.contents;
-    if (contents === null) return null;
-    return nodeToPlain(contents, this.#doc);
+  toPlain(aliasLimit?: number): unknown {
+    return nodeToPlain(this.#doc.contents, this.#doc, aliasLimit);
   }
 
   stringify(): string {
@@ -558,11 +585,25 @@ function segmentLabel(segment: PathSegment): string {
 }
 
 /** Convert a node to plain, alias-resolved JavaScript data (deep copy). */
-function nodeToPlain(node: Node, doc: Document): unknown {
-  return node.toJS(doc, {
-    maxAliasCount: Number.POSITIVE_INFINITY,
-    mapAsMap: false,
-  });
+function nodeToPlain(
+  node: Node | null,
+  doc: Document,
+  aliasLimit?: number,
+): unknown {
+  if (node === null) return null;
+  try {
+    return node.toJS(doc, {
+      maxAliasCount:
+        aliasLimit ?? PipelineDocumentImpl.MAX_ALIAS_RESOLUTIONS,
+      mapAsMap: false,
+    });
+  } catch (error) {
+    // An alias graph too deep to resolve within the cap is refused rather
+    // than partially expanded.
+    throw new OperationError(
+      'Alias resolution exceeded the safety limit; the document was not modified.',
+    );
+  }
 }
 
 /**
