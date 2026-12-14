@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { TriangleAlert } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CircleCheck, Keyboard, TriangleAlert } from 'lucide-react';
 
 import {
   type PipelineDocument,
@@ -7,9 +7,11 @@ import {
   type ParseResult,
 } from '../engine/index.js';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { createBrowserStorage, loadDraft, saveDraft } from './draft-store.js';
 import { ExportButton } from './ExportButton.js';
 import { IssuesPanel } from './IssuesPanel.js';
+import { ShortcutsDialog } from './ShortcutsDialog.js';
 import { StepList } from './StepList.js';
 import { validatePipeline } from './validation.js';
 import { YamlEditor } from './YamlEditor.js';
@@ -48,6 +50,52 @@ export function App() {
   );
 
   const [actionError, setActionError] = useState<string | null>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [savedFlash, setSavedFlash] = useState(false);
+  const sourceRef = useRef(source);
+  sourceRef.current = source;
+
+  /** Flush the draft to storage and show brief feedback. */
+  const saveNow = useCallback(() => {
+    saveDraft(browserStorage, sourceRef.current);
+    setSavedFlash(true);
+    window.setTimeout(() => setSavedFlash(false), 1500);
+  }, []);
+
+  useEffect(() => {
+    const isTypingTarget = (target: EventTarget | null): boolean =>
+      target instanceof HTMLElement &&
+      (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA');
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing) return;
+      const mod = event.metaKey || event.ctrlKey;
+      if (mod && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        saveNow();
+        return;
+      }
+      if (mod && event.key === 'Enter') {
+        event.preventDefault();
+        // Parsing is memoized on the source; clearing the action error
+        // refreshes the inspector after a fixed an operation.
+        setActionError(null);
+        return;
+      }
+      if (
+        event.key === '?' &&
+        !mod &&
+        !event.altKey &&
+        !isTypingTarget(event.target)
+      ) {
+        event.preventDefault();
+        setShortcutsOpen(true);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [saveNow]);
 
   const issues = useMemo(
     () => (parseResult.ok ? validatePipeline(parseResult.document) : []),
@@ -78,7 +126,24 @@ export function App() {
         <p className="text-xs text-muted-foreground">
           Your pipeline. Your perimeter. Your editor.
         </p>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-2">
+          {savedFlash && (
+            <span
+              className="flex items-center gap-1 text-xs text-muted-foreground"
+              role="status"
+            >
+              <CircleCheck className="size-3.5 text-green-600" aria-hidden />
+              Saved
+            </span>
+          )}
+          <Button
+            size="icon-sm"
+            variant="outline"
+            aria-label="Keyboard shortcuts"
+            onClick={() => setShortcutsOpen(true)}
+          >
+            <Keyboard aria-hidden />
+          </Button>
           <ExportButton source={source} />
         </div>
       </header>
@@ -110,6 +175,11 @@ export function App() {
           )}
         </section>
       </div>
+
+      <ShortcutsDialog
+        open={shortcutsOpen}
+        onOpenChange={setShortcutsOpen}
+      />
     </main>
   );
 }
