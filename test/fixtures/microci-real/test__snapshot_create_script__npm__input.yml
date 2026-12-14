@@ -1,0 +1,18 @@
+docker: "node:16"
+steps:
+  - name: "Install dependencies"
+    description: "Step description"
+    plugin:
+      name: npm
+      bash: |
+        npm install
+  - name: "Check code"
+    plugin:
+      name: npm
+      bash: |
+        npm run lint --fix
+  - name: "Build"
+    plugin:
+      name: npm
+      bash: |
+        npm run build
