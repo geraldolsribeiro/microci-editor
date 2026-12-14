@@ -67,7 +67,7 @@ export function YamlEditor({ value, onValueChange, ariaLabel = 'YAML source' }: 
   return (
     <div
       ref={hostRef}
-      className="yaml-editor"
+      className="h-full [&_.cm-editor]:h-full [&_.cm-scroller]:overflow-auto"
       role="region"
       aria-label={ariaLabel}
     />

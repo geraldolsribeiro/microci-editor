@@ -1,6 +1,17 @@
-import { createElement } from 'react';
+import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from 'lucide-react';
 
-import { type PipelineDocument } from '../engine/index.js';
+import type { PipelineDocument } from '../engine/index.js';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 
 /** Fields rendered for every step, in display order. */
 const STEP_FIELDS = [
@@ -23,17 +34,17 @@ export function StepList({ document: doc, onApply }: StepListProps) {
 
   if (steps.length === 0) {
     return (
-      <div className="steps-empty">
+      <div className="mt-2 flex flex-col items-start gap-2 rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
         <p>No steps defined.</p>
-        <button type="button" onClick={() => onApply(addFirstStep)}>
-          Add first step
-        </button>
+        <Button size="sm" variant="outline" onClick={() => onApply(addFirstStep)}>
+          <Plus aria-hidden /> Add first step
+        </Button>
       </div>
     );
   }
 
   return (
-    <div className="step-list">
+    <div className="mt-2 flex flex-col gap-3">
       {steps.map((step) => (
         <StepCard
           key={step.index}
@@ -43,15 +54,16 @@ export function StepList({ document: doc, onApply }: StepListProps) {
           onApply={onApply}
         />
       ))}
-      <button
-        type="button"
-        className="add-step"
+      <Button
+        size="sm"
+        variant="outline"
+        className="self-start"
         onClick={() =>
           onApply((d) => d.addStep({ name: 'new-step', run: 'echo TODO' }))
         }
       >
-        + Add step
-      </button>
+        <Plus aria-hidden /> Add step
+      </Button>
     </div>
   );
 }
@@ -76,74 +88,85 @@ function StepCard({ doc, index, count, onApply }: StepCardProps) {
   const note = doc.getComment(`steps.${index}`)?.commentBefore ?? '';
 
   return (
-    <article className="step-card" data-step-index={index}>
-      <header className="step-card-header">
-        <strong title={title}>{truncate(title, 40)}</strong>
-        <span className="step-card-actions">
-          <button
-            type="button"
+    <Card size="sm">
+      <CardHeader>
+        <CardTitle className="truncate text-sm" title={title}>
+          {truncate(title, 40)}
+        </CardTitle>
+        <CardAction className="flex gap-0.5">
+          <Button
+            size="icon-xs"
+            variant="ghost"
             aria-label={`Move ${title} up`}
             disabled={index === 0}
             onClick={() => onApply((d) => d.moveStep(index, index - 1))}
           >
-            ▲
-          </button>
-          <button
-            type="button"
+            <ArrowUp aria-hidden />
+          </Button>
+          <Button
+            size="icon-xs"
+            variant="ghost"
             aria-label={`Move ${title} down`}
             disabled={index === count - 1}
             onClick={() => onApply((d) => d.moveStep(index, index + 1))}
           >
-            ▼
-          </button>
-          <button
-            type="button"
+            <ArrowDown aria-hidden />
+          </Button>
+          <Button
+            size="icon-xs"
+            variant="ghost"
             aria-label={`Duplicate ${title}`}
             onClick={() => onApply((d) => d.duplicateStep(index))}
           >
-            ⧉
-          </button>
-          <button
-            type="button"
+            <Copy aria-hidden />
+          </Button>
+          <Button
+            size="icon-xs"
+            variant="ghost"
             aria-label={`Remove ${title}`}
             onClick={() => onApply((d) => d.removeStep(index))}
           >
-            ✕
-          </button>
-        </span>
-      </header>
+            <Trash2 className="text-destructive" aria-hidden />
+          </Button>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-2">
+        {STEP_FIELDS.map((field) => (
+          <StepField
+            key={field.key}
+            doc={doc}
+            stepPath={`steps.${index}`}
+            fieldKey={field.key}
+            label={field.label}
+            multiline={field.multiline}
+            onApply={onApply}
+          />
+        ))}
 
-      {STEP_FIELDS.map((field) => (
-        <StepField
-          key={field.key}
-          doc={doc}
-          stepPath={`steps.${index}`}
-          fieldKey={field.key}
-          label={field.label}
-          multiline={field.multiline}
-          onApply={onApply}
-        />
-      ))}
-
-      <label className="step-field">
-        <span>Step note (comment)</span>
-        <textarea
-          key={`note-${index}-${note}`}
-          rows={1}
-          defaultValue={note}
-          placeholder="Comment above this step…"
-          onBlur={(event) => {
-            const value = event.target.value;
-            if (value === note) return;
-            onApply((d) =>
-              d.setComment(`steps.${index}`, {
-                before: value.trim().length > 0 ? value : null,
-              }),
-            );
-          }}
-        />
-      </label>
-    </article>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`step-note-${index}`} className="text-xs text-muted-foreground">
+            Step note (comment)
+          </Label>
+          <Textarea
+            key={`note-${index}-${note}`}
+            id={`step-note-${index}`}
+            rows={1}
+            defaultValue={note}
+            placeholder="Comment above this step…"
+            className="min-h-7 text-sm"
+            onBlur={(event) => {
+              const value = event.target.value;
+              if (value === note) return;
+              onApply((d) =>
+                d.setComment(`steps.${index}`, {
+                  before: value.trim().length > 0 ? value : null,
+                }),
+              );
+            }}
+          />
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -160,24 +183,32 @@ function StepField({ doc, stepPath, fieldKey, label, multiline, onApply }: StepF
   const path = `${stepPath}.${fieldKey}`;
   const exists = doc.has(path);
   const current = exists ? readString(doc, path) : undefined;
-  const tag = multiline ? 'textarea' : 'input';
+  const id = path.replaceAll('.', '-');
+  const fieldProps = {
+    id,
+    key: `${path}-${current ?? ''}`,
+    defaultValue: current ?? '',
+    disabled: !exists,
+    placeholder: exists ? '' : '(not set)',
+    className: 'text-sm',
+    onBlur: (event: { target: { value: string } }) => {
+      const value = event.target.value;
+      if (!exists || value === current) return;
+      onApply((d) => d.setValue(path, value));
+    },
+  };
 
   return (
-    <label className="step-field">
-      <span>{label}</span>
-      {createElement(tag, {
-        key: `${path}-${current ?? ''}`,
-        ...(multiline ? { rows: 2 } : {}),
-        defaultValue: current ?? '',
-        disabled: !exists,
-        placeholder: exists ? '' : '(not set)',
-        onBlur: (event: { target: { value: string } }) => {
-          const value = event.target.value;
-          if (!exists || value === current) return;
-          onApply((d) => d.setValue(path, value));
-        },
-      })}
-    </label>
+    <div className="flex flex-col gap-1">
+      <Label htmlFor={id} className="text-xs text-muted-foreground">
+        {label}
+      </Label>
+      {multiline ? (
+        <Textarea rows={2} {...fieldProps} />
+      ) : (
+        <Input {...fieldProps} />
+      )}
+    </div>
   );
 }
 

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { TriangleAlert } from 'lucide-react';
 
 import {
   type PipelineDocument,
   PipelineDocumentImpl,
   type ParseResult,
 } from '../engine/index.js';
+import { Badge } from '@/components/ui/badge';
 import { createBrowserStorage, loadDraft, saveDraft } from './draft-store.js';
 import { IssuesPanel } from './IssuesPanel.js';
 import { StepList } from './StepList.js';
@@ -27,7 +29,7 @@ const DEFAULT_SOURCE = [
 const browserStorage = createBrowserStorage();
 
 /**
- * App shell: YAML editor on the left, live pipeline summary on the right.
+ * App shell: YAML editor on the left, pipeline inspector on the right.
  * Edits are saved to localStorage as a draft.
  */
 export function App() {
@@ -69,25 +71,36 @@ export function App() {
   }, []);
 
   return (
-    <main className="app">
-      <header className="app-header">
-        <h1>microCI Editor</h1>
-        <p className="tagline">Your pipeline. Your perimeter. Your editor.</p>
+    <main className="flex h-dvh flex-col bg-background text-foreground">
+      <header className="flex items-baseline gap-3 border-b px-4 py-2">
+        <h1 className="text-base font-semibold tracking-tight">microCI Editor</h1>
+        <p className="text-xs text-muted-foreground">
+          Your pipeline. Your perimeter. Your editor.
+        </p>
       </header>
 
-      <div className="app-body">
-        <section className="editor-pane" aria-label="YAML editor">
+      <div className="grid min-h-0 flex-1 grid-cols-[3fr_2fr]">
+        <section
+          className="min-h-0 border-r [&_.cm-editor]:h-full"
+          aria-label="YAML editor"
+        >
           <YamlEditor value={source} onValueChange={setSource} />
         </section>
 
-        <section className="summary-pane" aria-label="Pipeline summary">
+        <section
+          className="flex min-h-0 flex-col overflow-y-auto px-4 py-3"
+          aria-label="Pipeline inspector"
+        >
           <ParseStatus result={parseResult} />
-          <IssuesPanel issues={issues} warnings={warnings} />
           {actionError !== null && (
-            <p className="action-error" role="alert">
+            <p
+              className="mt-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              role="alert"
+            >
               {actionError}
             </p>
           )}
+          <IssuesPanel issues={issues} warnings={warnings} />
           {parseResult.ok && (
             <StepList document={parseResult.document} onApply={apply} />
           )}
@@ -101,19 +114,25 @@ function ParseStatus({ result }: { result: ParseResult<PipelineDocument> }) {
   if (!result.ok) {
     const { line, column } = result.error;
     return (
-      <p className="parse-error" role="alert">
-        Parse error{line !== undefined ? ` at line ${line}, column ${column ?? '?'}` : ''}:{' '}
-        {result.error.message}
+      <p
+        className="flex items-center gap-2 text-sm text-destructive"
+        role="alert"
+      >
+        <TriangleAlert className="size-4 shrink-0" aria-hidden />
+        <span>
+          Parse error
+          {line !== undefined
+            ? ` at line ${line}, column ${column ?? '?'}`
+            : ''}
+          : {result.error.message}
+        </span>
       </p>
     );
   }
-  const warnings = result.document.getWarnings();
-  if (warnings.length > 0) {
-    return (
-      <p className="parse-warnings" role="status">
-        {warnings.length} warning(s): {warnings[0]}
-      </p>
-    );
-  }
-  return <p className="parse-ok" role="status">Document OK</p>;
+  return (
+    <div className="mb-2 flex items-center gap-2">
+      <span className="text-xs text-muted-foreground">Status</span>
+      <Badge variant="secondary">Document OK</Badge>
+    </div>
+  );
 }

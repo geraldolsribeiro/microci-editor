@@ -21,16 +21,16 @@ normalization on save), but implement everything new as a web-native core.
 
 ## Stack (locked)
 
-| Concern | Choice |
-|---|---|
-| Language | TypeScript (strict mode) |
-| UI | React + shadcn/ui |
-| YAML engine | `eemeli/yaml` v2 (Document API) |
-| Source editor | CodeMirror 6 |
-| Validation | JSON Schema + Ajv |
-| Persistence | `localStorage` |
-| Build | Vite |
-| Deployment | Static / offline (no server logic) |
+| Concern       | Choice                             |
+|---------------|------------------------------------|
+| Language      | TypeScript (strict mode)           |
+| UI            | React + shadcn/ui                  |
+| YAML engine   | `eemeli/yaml` v2 (Document API)    |
+| Source editor | CodeMirror 6                       |
+| Validation    | JSON Schema + Ajv                  |
+| Persistence   | `localStorage`                     |
+| Build         | Vite                               |
+| Deployment    | Static / offline (no server logic) |
 
 Do not introduce backend dependencies, runtime network calls, or
 non-browser-targeting packages into the app.
