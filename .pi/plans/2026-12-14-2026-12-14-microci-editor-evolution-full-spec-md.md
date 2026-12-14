@@ -2,6 +2,7 @@
 title: "MicroCI Editor — Evolution: Full Frontend Spec (standalone + embedded + single-file)"
 status: in_progress
 created: "2026-12-14T17:27:08.796Z"
+updated: "2026-12-14T18:44:19.985Z"
 type: feature
 ---
 
@@ -10,24 +11,8 @@ Status: in_progress | Type: feature
 
 ## Progress log
 
-- **Phase A DONE** (commit 7b91e54): `stringify()` verbatim verified; comment policies tested (remove drops middle step's comments; seq-head comment stays — known limitation); 2MB parse size cap + alias resolution cap (OperationError, no mutation); 116 tests green.
-- **Collapsible steps** (commit 4fc58a9): step cards start collapsed; expand via header toggle.
-- **Phase B DONE** (commit 8a0f460): `src/storage/configuration.ts` (Configuration/SaveResult/ConfigurationStorage/EditorMode); draft store v2 (`src/storage/draft-store.ts`) with identity+mode namespacing + legacy v1 migration; `src/storage/standalone.ts`; `src/application/editor-controller.ts` (lifecycle, commands, bounded undo/redo snapshots with coalescing, save pipeline with concurrent-save guard, dirty-on-edit-during-save, revision adoption); App.tsx drives the controller via `useSyncExternalStore` (no engine calls in components); Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y wired; 142 unit tests + 4 e2e green; `make check` + `make dist` pass.
 - **Phase C DONE**: 3-pane collapsible layout (pipeline nav | structured editor + diagnostics | YAML source) with toolbar and StatusBar; typed property controls with absent/null/present states (`property-controls.ts`, `PropertyControl.tsx`); `DiagnosticsPanel` with merged, step-clickable diagnostics; selection synced across panes with scroll-into-view; engine `removeKey` + `setOrCreate` operations with tests; RTL test suite (`test/ui/`, jsdom) and updated e2e; 185 unit tests + 5 e2e green; `make check` + `make dist` pass.
-
----
-Evolve the existing app (Phases 1–7 complete, 110 tests green) into the
-production-oriented editor defined by the new spec: standalone + embedded
-modes, single-file artifact, controller/history, mock API, full docs.
-Engine stays untouched unless tests reveal violations. Baseline: 110 unit
-tests + 4 e2e passing; build = multi-asset `dist/`.
-
-Architecture mapping (adapt, don't reorganize):
-- `src/engine/` = domain layer (YAML Document Engine, validation adapter)
-- `src/application/` = NEW editor controller, lifecycle, commands, history
-- `src/storage/` = NEW ConfigurationStorage + standalone/server/draft adapters
-- `src/api/` = NEW embedded HTTP contract + client
-- `src/ui/` = presentation (keep; shadcn lives in `src/components/ui/`)
+- **Phase D DONE** (`f177072`, `8f7087e`): YAML import via File API (`src/ui/import-file.ts`, 2 MiB cap, .yml/.yaml only) + hidden file input + Ctrl/Cmd+O; New configuration (`NEW_CONFIG_SOURCE`); confirm-on-replace for New/Import/Reload when dirty (`ConfirmDialog`); draft-recovery banner on startup (`DraftBanner`, same-identity offer with Keep/Start fresh); settings dialog (`SettingsDialog` + `src/storage/settings.ts`) to disable draft persistence (gated writes via `gateDraftWrites`) and clear all drafts (`clearAllDrafts`, enumerates `microci-editor:draft:*`); controller `reportError` for import/settings errors; e2e import→edit→undo/redo→download asserting comments preserved; 210 unit tests (19 files) + 6 e2e green; `make check` + `make dist` pass.
 
 ## Phase A — Engine assessment & completion (small, targeted)
 - Audit `stringify()`: unmodified source must return original bytes verbatim
