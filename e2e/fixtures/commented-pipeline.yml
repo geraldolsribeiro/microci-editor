@@ -1,0 +1,11 @@
+# e2e fixture: a pipeline with comments in positions the editor must
+# preserve across import, structured edit, undo/redo, and export.
+microciVersion: "1"
+
+# Global note kept at the top of the document.
+steps:
+  - # note for build
+    name: build
+    run: npm run build
+  - name: test # note for test
+    run: npm test

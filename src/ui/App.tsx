@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Keyboard } from 'lucide-react';
 
 import {
@@ -6,12 +6,33 @@ import {
   PipelineDocumentImpl,
 } from '../engine/index.js';
 import { EditorController } from '../application/editor-controller.js';
-import { createBrowserStorage } from '../storage/draft-store.js';
-import { createStandaloneStorage } from '../storage/standalone.js';
+import {
+  clearAllDrafts,
+  createBrowserStorage,
+  type Draft,
+  loadDraft,
+} from '../storage/draft-store.js';
+import {
+  gateDraftWrites,
+  loadSettings,
+  saveSettings,
+  type EditorSettings,
+} from '../storage/settings.js';
+import {
+  DEFAULT_SOURCE,
+  NEW_CONFIG_SOURCE,
+  STANDALONE_FILENAME,
+  STANDALONE_IDENTITY,
+  createStandaloneStorage,
+} from '../storage/standalone.js';
 import { downloadYaml } from './export.js';
+import { readYamlFile, type ImportResult } from './import-file.js';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from './ConfirmDialog.js';
 import { DiagnosticsPanel } from './DiagnosticsPanel.js';
+import { DraftBanner } from './DraftBanner.js';
 import { PipelineNav } from './PipelineNav.js';
+import { SettingsDialog } from './SettingsDialog.js';
 import { ShortcutsDialog } from './ShortcutsDialog.js';
 import { StatusBar, type PaneVisibility } from './StatusBar.js';
 import { StructuredEditor } from './StructuredEditor.js';
@@ -20,7 +41,19 @@ import { validatePipeline } from './validation.js';
 import { YamlEditor } from './YamlEditor.js';
 
 const browserDraftStorage = createBrowserStorage();
-const standaloneStorage = createStandaloneStorage(browserDraftStorage);
+// Draft writes respect the persistence setting; reads/removals pass through
+// so recovery and "clear drafts" keep working when persistence is disabled.
+const gatedDraftStorage = gateDraftWrites(browserDraftStorage, () =>
+  loadSettings(browserDraftStorage).persistenceEnabled,
+);
+const standaloneStorage = createStandaloneStorage(gatedDraftStorage);
+
+interface ConfirmRequest {
+  title: string;
+  description: string;
+  confirmLabel: string;
+  action: () => void;
+}
 
 const controller = new EditorController(standaloneStorage);
 
@@ -46,8 +79,16 @@ export function App() {
   );
 
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedStep, setSelectedStep] = useState<number | null>(null);
   const [copyFeedback, setCopyFeedback] = useState(false);
+  const [settings, setSettings] = useState<EditorSettings>(() =>
+    loadSettings(browserDraftStorage),
+  );
+  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
+  const [draftOffer, setDraftOffer] = useState<Draft | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const draftCheckDone = useRef(false);
   const [panes, setPanes] = useState<PaneVisibility>({
     nav: true,
     structured: true,
@@ -95,6 +136,113 @@ export function App() {
     void controller.save();
   }, []);
 
+  /** Replace the open configuration (import/new), then persist immediately. */
+  const replaceConfiguration = useCallback(
+    (filename: string, source: string) => {
+      controller.openConfiguration({
+        identity: STANDALONE_IDENTITY,
+        filename,
+        source,
+        writable: true,
+      });
+      setSelectedStep(null);
+      void controller.save();
+    },
+    [],
+  );
+
+  const handleNew = useCallback(() => {
+    const open = () => replaceConfiguration(STANDALONE_FILENAME, NEW_CONFIG_SOURCE);
+    if (controller.getState().dirty) {
+      setConfirmRequest({
+        title: 'Start a new configuration?',
+        description:
+          'The current document has unsaved changes. Starting fresh replaces it (undo history is cleared).',
+        confirmLabel: 'Start fresh',
+        action: open,
+      });
+    } else {
+      open();
+    }
+  }, [replaceConfiguration]);
+
+  const handleImportFile = useCallback(
+    async (file: File) => {
+      const result: ImportResult = await readYamlFile(file);
+      if (!result.ok) {
+        controller.reportError(result.error);
+        return;
+      }
+      const open = () => replaceConfiguration(result.filename, result.source);
+      if (controller.getState().dirty) {
+        setConfirmRequest({
+          title: `Replace current configuration with "${result.filename}"?`,
+          description:
+            'The current document has unsaved changes. Importing replaces it (undo history is cleared).',
+          confirmLabel: 'Import file',
+          action: open,
+        });
+      } else {
+        open();
+      }
+    },
+    [replaceConfiguration],
+  );
+
+  const openFilePicker = useCallback(() => {
+    const input = fileInputRef.current;
+    if (input === null) return;
+    input.value = '';
+    input.click();
+  }, []);
+
+  const handleFileChosen = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      if (file !== undefined) void handleImportFile(file);
+    },
+    [handleImportFile],
+  );
+
+  const handleReload = useCallback(() => {
+    const reload = () => {
+      draftCheckDone.current = false;
+      void controller.init();
+    };
+    if (controller.getState().dirty) {
+      setConfirmRequest({
+        title: 'Reload from storage?',
+        description:
+          'The current document has unsaved changes. Reloading discards them and restores the stored state.',
+        confirmLabel: 'Reload',
+        action: reload,
+      });
+    } else {
+      reload();
+    }
+  }, []);
+
+  const handlePersistenceChange = useCallback((enabled: boolean) => {
+    const next = { persistenceEnabled: enabled };
+    setSettings(next);
+    saveSettings(browserDraftStorage, next);
+  }, []);
+
+  const handleClearDrafts = useCallback((): number => {
+    const removed = clearAllDrafts(browserDraftStorage);
+    setDraftOffer(null);
+    return removed;
+  }, []);
+
+  // Draft recovery offer: after the first successful load, offer the
+  // restored unsaved draft (same identity) with a "start fresh" escape.
+  useEffect(() => {
+    if (state.loading || draftCheckDone.current) return;
+    draftCheckDone.current = true;
+    const draft = loadDraft(browserDraftStorage, 'standalone', STANDALONE_IDENTITY);
+    if (draft !== null && draft.modified) setDraftOffer(draft);
+  }, [state.loading]);
+
   const handleDownload = useCallback(() => {
     const filename = state.config?.filename ?? 'pipeline.yml';
     downloadYaml(state.source, filename);
@@ -130,6 +278,11 @@ export function App() {
         handleSave();
         return;
       }
+      if (mod && key === 'o') {
+        event.preventDefault();
+        openFilePicker();
+        return;
+      }
       if (mod && key === 'z') {
         event.preventDefault();
         if (event.shiftKey) controller.redo();
@@ -159,7 +312,7 @@ export function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleSave]);
+  }, [handleSave, openFilePicker]);
 
   return (
     <main className="flex h-dvh flex-col bg-background text-foreground">
@@ -182,17 +335,38 @@ export function App() {
 
       <Toolbar
         state={state}
-        onNew={() => {}}
-        onOpen={() => {}}
+        onNew={handleNew}
+        onOpen={openFilePicker}
         onSave={handleSave}
         onDownload={handleDownload}
-        onReload={() => {}}
+        onReload={handleReload}
         onUndo={() => controller.undo()}
         onRedo={() => controller.redo()}
         onCopy={handleCopy}
-        onSettings={() => {}}
+        onSettings={() => setSettingsOpen(true)}
         copyFeedback={copyFeedback}
       />
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".yml,.yaml,text/yaml"
+        className="hidden"
+        aria-label="Import YAML file"
+        onChange={handleFileChosen}
+      />
+
+      {draftOffer !== null && (
+        <DraftBanner
+          filename={draftOffer.filename}
+          updatedAt={draftOffer.updatedAt}
+          onKeep={() => setDraftOffer(null)}
+          onDiscard={() => {
+            replaceConfiguration(draftOffer.filename, DEFAULT_SOURCE);
+            setDraftOffer(null);
+          }}
+        />
+      )}
 
       <div className="flex min-h-0 flex-1">
         {panes.nav && (
@@ -257,6 +431,26 @@ export function App() {
       />
 
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+
+      <SettingsDialog
+        open={settingsOpen}
+        persistenceEnabled={settings.persistenceEnabled}
+        onPersistenceChange={handlePersistenceChange}
+        onClearDrafts={handleClearDrafts}
+        onOpenChange={setSettingsOpen}
+      />
+
+      <ConfirmDialog
+        open={confirmRequest !== null}
+        title={confirmRequest?.title ?? ''}
+        description={confirmRequest?.description ?? ''}
+        {...(confirmRequest !== null ? { confirmLabel: confirmRequest.confirmLabel } : {})}
+        onConfirm={() => {
+          confirmRequest?.action();
+          setConfirmRequest(null);
+        }}
+        onCancel={() => setConfirmRequest(null)}
+      />
     </main>
   );
 }

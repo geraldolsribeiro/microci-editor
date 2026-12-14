@@ -1,6 +1,6 @@
 /**
- * Editor toolbar (spec: Phase C). New/Open/Reload/Settings are wired in
- * Phase D/E; they are rendered disabled here so the surface is stable.
+ * Editor toolbar (spec: Phase C/D). New/Open/Import/Reload/Settings are
+ * wired by App; Save/Undo/Redo/Download/Copy act on the controller state.
  */
 
 import {
@@ -55,14 +55,14 @@ export function Toolbar({
         <ToolbarButton
           label="New configuration"
           shortcut="—"
-          disabled
+          disabled={state.loading}
           onClick={onNew}
           icon={<FilePlus aria-hidden />}
         />
         <ToolbarButton
           label="Open configuration"
-          shortcut="—"
-          disabled
+          shortcut="Ctrl/Cmd+O"
+          disabled={state.loading}
           onClick={onOpen}
           icon={<FolderOpen aria-hidden />}
         />
@@ -91,7 +91,7 @@ export function Toolbar({
         <ToolbarButton
           label="Reload from storage"
           shortcut="—"
-          disabled
+          disabled={state.loading}
           onClick={onReload}
           icon={<RefreshCw aria-hidden />}
         />
@@ -127,7 +127,6 @@ export function Toolbar({
         <ToolbarButton
           label="Settings"
           shortcut="—"
-          disabled
           onClick={onSettings}
           icon={<Settings aria-hidden />}
         />

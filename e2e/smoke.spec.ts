@@ -71,3 +71,42 @@ test('draft persists across reloads', async ({ page }) => {
 
   await expect(editor).toContainText('microciVersion');
 });
+test('import, edit, undo/redo and download preserve comments', async ({ page }) => {
+  await page.goto('/');
+
+  // Import the commented fixture through the hidden file input.
+  await page
+    .locator('input[aria-label="Import YAML file"]')
+    .setInputFiles('e2e/fixtures/commented-pipeline.yml');
+
+  // The imported document replaces the default pipeline.
+  await expect(nav(page).getByRole('button', { name: /build/ })).toBeVisible();
+  await expect(page.getByText('No errors')).toBeVisible();
+
+  // Edit the first step's name through the structured inspector.
+  await nav(page).getByRole('button', { name: /build/ }).click();
+  const nameField = inspector(page).getByLabel('Name');
+  await nameField.fill('build-renamed');
+  await nameField.press('Tab');
+  await expect(nameField).toHaveValue('build-renamed');
+
+  // Undo restores the original name; redo applies the edit again.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(nameField).toHaveValue('build');
+  await page.getByRole('button', { name: 'Redo' }).click();
+  await expect(nameField).toHaveValue('build-renamed');
+
+  // Download the YAML and assert the comments survived the round trip.
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download YAML' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('commented-pipeline.yml');
+
+  const stream = await download.createReadStream();
+  let content = '';
+  for await (const chunk of stream ?? []) content += chunk.toString();
+  expect(content).toContain('# Global note kept at the top');
+  expect(content).toContain('# note for build');
+  expect(content).toContain('# note for test');
+  expect(content).toContain('name: build-renamed');
+});
