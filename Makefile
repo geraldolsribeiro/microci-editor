@@ -36,7 +36,7 @@ e2e: ## Run Playwright end-to-end smoke tests
 typecheck: ## Type-check without emitting (tsc --noEmit)
 	npm run typecheck
 
-check: typecheck test ## Type-check and run tests
+check: typecheck lint test ## Type-check, lint and run tests
 
 build: ## Production build into dist/ (type-checks first)
 	npm run build
