@@ -94,12 +94,42 @@ export interface PipelineDocument {
 
   /** Moves the step at `from` to position `to` (index in the array after removal). */
   moveStep(from: number, to: number): void;
+
+  // ---- comments ----
+
+  /**
+   * Read the comments attached to the node at `path`. Returns `null` when the
+   * node has no comments. For mapping values, a leading comment stored on the
+   * key is also considered.
+   */
+  getComment(path: string): CommentInfo | null;
+
+  /**
+   * Set or remove comments on the node at `path`. Omitted fields are left
+   * unchanged; `null` removes that comment. Text is stored with a single
+   * leading space, matching the parser's convention.
+   */
+  setComment(path: string, comment: CommentInput): void;
 }
 
 /** Read-only summary of a pipeline step. */
 export interface StepSummary {
   readonly index: number;
   readonly name: string | undefined;
+}
+
+/** Comments attached to a node, with surrounding whitespace trimmed. */
+export interface CommentInfo {
+  /** Comment before the node, on its own line(s). */
+  readonly commentBefore: string | null;
+  /** Trailing comment on the same line. */
+  readonly comment: string | null;
+}
+
+/** Comment fields to set. Omitted fields are left unchanged; `null` removes. */
+export interface CommentInput {
+  readonly before?: string | null;
+  readonly inline?: string | null;
 }
 
 export class PipelineDocumentImpl implements PipelineDocument {
@@ -290,6 +320,90 @@ export class PipelineDocumentImpl implements PipelineDocument {
     }
   }
 
+  // ---- comments ----
+
+  getComment(path: string): CommentInfo | null {
+    const segments = parsePath(path);
+    if (segments.length === 0) {
+      throw new OperationError('The document root has no addressable comments.');
+    }
+    const node = this.#walk(segments, true);
+    if (isAlias(node)) {
+      throw new OperationError(
+        `Cannot read comments of "${path}": it is an alias. Read the anchor definition instead.`,
+      );
+    }
+
+    let commentBefore = nodeAsRecord(node).commentBefore as string | undefined;
+    if (commentBefore === undefined) {
+      // A leading comment on a mapping value is often stored on its key.
+      const parent = this.#tryParent(segments);
+      if (parent && isMap(parent)) {
+        const last = segments[segments.length - 1] as PathSegment;
+        const keyNode = this.#findPair(parent, last)?.key;
+        if (keyNode !== undefined && keyNode !== null) {
+          commentBefore = nodeAsRecord(keyNode as Node).commentBefore as string | undefined;
+        }
+      }
+    }
+    const comment = nodeAsRecord(node).comment as string | undefined;
+
+    if (commentBefore === undefined && comment === undefined) return null;
+    return {
+      commentBefore: commentBefore === undefined ? null : commentBefore.trim(),
+      comment: comment === undefined ? null : comment.trim(),
+    };
+  }
+
+  setComment(path: string, comment: CommentInput): void {
+    const segments = parsePath(path);
+    if (segments.length === 0) {
+      throw new OperationError('Cannot set comments on the document root.');
+    }
+    if (comment.before === undefined && comment.inline === undefined) {
+      throw new OperationError('setComment requires "before" and/or "inline".');
+    }
+    const node = this.#walk(segments, true);
+    if (isAlias(node)) {
+      throw new OperationError(
+        `Cannot set comments on "${path}": it is an alias. Edit the anchor definition instead.`,
+      );
+    }
+
+    const record = nodeAsRecord(node);
+    if (comment.before !== undefined) {
+      const text = toCommentText(comment.before, 'commentBefore');
+      // For mapping values the parser stores the leading comment on the key;
+      // follow that convention so exactly one comment is emitted.
+      const parent = this.#tryParent(segments);
+      const last = segments[segments.length - 1] as PathSegment;
+      const pair = parent && isMap(parent) ? this.#findPair(parent, last) : undefined;
+      if (pair) {
+        nodeAsRecord(pair.key as Node).commentBefore = text;
+      } else {
+        record.commentBefore = text;
+      }
+    }
+    if (comment.inline !== undefined) {
+      record.comment = toCommentText(comment.inline, 'comment');
+    }
+    this.#markModified();
+  }
+
+  /** Parent node of the path, or null for the root / missing intermediates. */
+  #tryParent(segments: readonly PathSegment[]): Node | null {
+    if (segments.length <= 1) {
+      return isMap(this.#doc.contents) || isSeq(this.#doc.contents)
+        ? this.#doc.contents
+        : null;
+    }
+    try {
+      return this.#walk(segments.slice(0, -1), false);
+    } catch {
+      return null;
+    }
+  }
+
   #markModified(): void {
     this.#modified = true;
   }
@@ -404,4 +518,18 @@ function stepName(item: unknown): string | undefined {
     return String(name.value);
   }
   return undefined;
+}
+
+function nodeAsRecord(node: Node): Record<string, unknown> {
+  return node as unknown as Record<string, unknown>;
+}
+
+/** Normalize user comment text to the parser's " leading text" convention. */
+function toCommentText(value: string | null, field: string): string | undefined {
+  if (value === null) return undefined;
+  const text = value.trim();
+  if (text.length === 0) {
+    throw new OperationError(`Cannot set an empty ${field}; pass null to remove it.`);
+  }
+  return ` ${text}`;
 }

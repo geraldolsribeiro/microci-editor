@@ -5,7 +5,13 @@
  * This module must never import React or browser APIs.
  */
 
-export { PipelineDocumentImpl, type PipelineDocument } from './document.js';
+export {
+  PipelineDocumentImpl,
+  type CommentInfo,
+  type CommentInput,
+  type PipelineDocument,
+  type StepSummary,
+} from './document.js';
 export {
   OperationError,
   PathNotFoundError,
