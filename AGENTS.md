@@ -10,8 +10,13 @@ A visual, web-native editor for [microCI](https://microci.dev/) workflow
 files (`.microCI.yml`) that runs **entirely in the browser**. The core
 proposition is privacy and air-gap friendliness: a team can edit its
 pipelines inside a sealed network without handing configuration files to an
-external service. There is **no backend, no telemetry, no network I/O** —
-ever. Everything the editor does happens locally on the user's machine.
+external service. The editor runs in two modes:
+
+- **Standalone** — fully offline; no backend, no telemetry, no network I/O.
+  Everything happens locally on the user's machine.
+- **Embedded** — served by a microCI server inside an iframe; the only
+  permitted network I/O is same-origin HTTP to `/api/v1` (the documented
+  Editor API). No cross-origin calls, no telemetry, ever.
 
 The project is a reboot: the original Rust/egui implementation was removed
 deliberately. Retain its functional requirements and domain knowledge
@@ -28,12 +33,14 @@ normalization on save), but implement everything new as a web-native core.
 | YAML engine   | `eemeli/yaml` v2 (Document API)    |
 | Source editor | CodeMirror 6                       |
 | Validation    | JSON Schema + Ajv                  |
-| Persistence   | `localStorage`                     |
-| Build         | Vite                               |
-| Deployment    | Static / offline (no server logic) |
+| Persistence   | `localStorage` drafts (standalone only); API v1 (embedded) |
+| Build         | Vite + `vite-plugin-singlefile`    |
+| Deployment    | Single-file `dist/editor.html`; static/offline or embedded via microCI server |
 
-Do not introduce backend dependencies, runtime network calls, or
-non-browser-targeting packages into the app.
+Do not introduce backend dependencies, cross-origin runtime network calls,
+or non-browser-targeting packages into the app. Dev-only tooling (mock API)
+lives in `mock/` and must be registered with `apply: 'serve'` so it can never
+ship in the production bundle.
 
 ## Architectural invariants
 
@@ -54,43 +61,61 @@ trade-off.
 7. **Reject invalid operations without corrupting the document.** A failed
    edit must leave the document byte-identical.
 8. **Retain the original source text** for recovery and unchanged exports.
+9. **UI components never call the engine or fetch APIs directly.** All
+   mutations and persistence go through `EditorController`
+   (`src/application/editor-controller.ts`) and the `ConfigurationStorage`
+   abstraction (`src/storage/`).
+10. **The shipped artifact is CSP-safe and self-contained:** no `new Function`
+    (the Ajv validator is precompiled at build time), no workers, no source
+    maps, no external script/link/URL references, and `dist/` contains
+    exactly `editor.html`. `npm run verify:artifact` enforces this.
 
 Known hard boundary: *comment preservation* (target) vs. *fully lossless
 source editing* (out of scope). Exact indentation quirks, blank-line
 placement, and comment re-association after structural edits are best
 effort. Document limitations honestly in the README; never claim lossless.
 
-## Repository layout (target)
+## Repository layout
 
 ```
 src/
   engine/        # standalone YAML document engine (PipelineDocument)
+  application/   # EditorController — state, commands, history, conflicts
+  api/           # API v1 contracts, client, embedded bootstrap
+  storage/       # ConfigurationStorage impls (standalone, server, drafts)
+  generated/     # precompiled Ajv validator (build-time, committed)
   ui/            # React + shadcn/ui application
-  editor/        # CodeMirror 6 integration
-  schema/        # JSON Schema for microCI workflows + Ajv wiring
-test/
-  fixtures/      # representative .microCI.yml files (shared with engine tests)
+  components/ui/ # shadcn/ui primitives
+mock/            # dev-only API v1 mock (Vite middleware, apply: 'serve')
+scripts/         # compile-schema, package-artifact, verify-artifact
+schema/          # JSON Schema for microCI pipelines
+test/            # Vitest unit/RTL suites + fixtures/
+e2e/             # Playwright: smoke, embedded, artifact, accessibility
 index.html       # Vite entry
 .microCI.yml     # sample workflow (kept from the Rust era, still valid)
 microCI.yml.sample
 ```
 
-Layering rule: the **engine** (YAML editing core) must remain free of React
-and browser-API dependencies so it can be unit-tested headlessly and reused.
-The UI consumes the engine; the engine never imports the UI.
+Layering rule: the **engine** (YAML editing core) must remain free of React,
+browser-API, and HTTP dependencies so it can be unit-tested headlessly and
+reused. `application`/`storage` depend on the engine; the **UI** consumes the
+controller, never the engine AST directly; the engine never imports the UI.
 
 ## Commands
 
 ```sh
 npm install
-npm run dev        # Vite dev server
-npm run build      # typecheck + production build (static output)
-npm run test       # Vitest
-npm run typecheck  # tsc --noEmit (strict)
+make check   # typecheck + lint + Vitest
+make dev     # Vite dev server with the API v1 mock
+make dist    # compile schema → tsc → vite build → dist/editor.html
+make verify  # assert the artifact is a single self-contained editor.html
+make e2e     # Playwright suites
 ```
 
-(Check `package.json` scripts as the source of truth; keep the README in
-sync when scripts change.)
+(Check `package.json` scripts and the Makefile as the source of truth; keep
+the README in sync when scripts change.) After editing
+`schema/microci-pipeline.schema.json`, run `npm run compile-schema` and
+commit the regenerated `src/generated/pipeline-validator.js`.
 
 ## Testing requirements
 
@@ -106,17 +131,15 @@ sync when scripts change.)
 
 ## Phases
 
-- **Phase 1 (done):** remove legacy Rust project.
-- **Phase 2:** YAML document engine — standalone TypeScript library
-  (`PipelineDocument`: parse, path-based get/set, step
-  add/remove/duplicate/reorder, comments, serialize, validation). All core
-  tests must pass before any UI work.
-- **Phase 3:** React + shadcn/ui shell; CodeMirror 6 source view backed by
-  the engine.
-- **Phase 4:** validation UX (Ajv + JSON Schema), localStorage persistence,
-  import/export.
+All phases of the original reboot plan (engine → React shell → validation →
+export) and of the frontend-evolution spec (standalone + embedded +
+single-file, Phases A–G) are **done**. See
+`docs/implementation-report.md` for the full report and
+`.pi/plans/` for the plans.
 
-Do not start a later phase while earlier-phase tests are failing.
+Do not start new work while tests are failing; every change must keep
+`make check` green, and changes to UI/packaging must keep `make e2e` and
+`make verify` green.
 
 ## Conventions
 
@@ -125,7 +148,11 @@ Do not start a later phase while earlier-phase tests are failing.
 - ESM only; Vite handles bundling.
 - Keep the engine deterministic and synchronous — YAML editing here is fast
   enough; no async plumbing without a measured reason.
-- Offline-first: if a feature would need a network call, it is out of scope.
+- Offline-first: standalone mode has no network access at all; embedded mode
+  only talks to same-origin `/api/v1`.
+- Never log tokens, request bodies, or pipeline contents; the embedded token
+  lives only in the URL fragment (briefly), sessionStorage, and the
+  `X-microCI-Token` header.
 - Update this file when the stack, invariants, or phases change.
 
 ## Domain knowledge (carried over from the Rust editor)

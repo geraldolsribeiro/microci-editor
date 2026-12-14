@@ -11,14 +11,28 @@ anchors, aliases, quoting style, or unknown fields**.
   telemetry. Your pipeline never leaves your machine.
 - **Comment-preserving.** Edits are applied to the YAML AST, never through a
   JSON round-trip, so everything you did not touch survives byte-for-byte.
-- **Offline-ready.** The built app is static files; deploy anywhere or just
-  open it locally.
+- **Offline-ready.** The build produces a single self-contained
+  `dist/editor.html` that opens straight from disk (`file://`) or from any
+  static host.
+
+## Deployment modes
+
+- **Standalone** — open `dist/editor.html` locally or host it anywhere.
+  Fully offline; edits are kept as browser-local drafts (`localStorage`),
+  which can be disabled in Settings.
+- **Embedded** — served by a microCI server inside an iframe. The editor
+  loads and saves the server's configuration through the same-origin
+  [API v1](./docs/editor-api-v1.md) with optimistic concurrency and an
+  explicit conflict flow. No local persistence in this mode.
 
 ## Status
 
-The YAML document engine is implemented and covered by tests. The React
-shadcn/ui client (CodeMirror editor, step list, form panels) is next — see
-the phase roadmap in [AGENTS.md](./AGENTS.md).
+The full frontend spec is implemented: comment-preserving YAML engine,
+React + shadcn/ui client (CodeMirror source pane, structured step editor,
+schema-typed property controls, diagnostics), standalone and embedded
+operation, and a single-file CSP-safe production artifact. See
+[docs/implementation-report.md](./docs/implementation-report.md) for the
+phase-by-phase report.
 
 ## Engine usage
 
@@ -79,30 +93,43 @@ keys throw `PathNotFoundError`. Malformed paths throw `PathParseError`.
 
 ## Documented limitations
 
-The editor is comment-preserving, **not** a lossless YAML pretty-printer:
+The editor is comment-preserving, **not** a lossless YAML pretty-printer —
+see [docs/yaml-preservation.md](./docs/yaml-preservation.md) for the full
+policy, including anchor/alias handling, the comment policy on structural
+edits, and safety limits (2 MiB parse cap, 100 000 alias-resolution cap).
 
-- A comment written before the first item of a list is stored on the sequence
-  itself; reordering items does not move that comment.
-- Fully unquoted, unmodified documents round-trip through their original
-  source, but after an edit, untouched regions are re-serialized by the
-  `yaml` library and may differ in whitespace or line wrapping in rare cases.
-- Duplicate keys parse as warnings, not errors, so you can open and fix
-  imperfect files; validation of duplicate keys is planned for the schema
-  validation phase.
+## Documentation
+
+- [Architecture](./docs/architecture.md) — layering, data flow, testing
+  strategy.
+- [YAML preservation](./docs/yaml-preservation.md) — invariants and limits.
+- [Editor API v1](./docs/editor-api-v1.md) — embedded-mode server contract.
+- [Build & distribution](./docs/build-and-distribution.md) — the single-file
+  artifact and deployment modes.
+- [Security](./docs/security.md) — token hygiene, limits, host
+  responsibilities.
+- [Implementation report](./docs/implementation-report.md) — scope, verification,
+  deviations.
 
 ## Development
 
 ```sh
 npm install
-npm run typecheck   # tsc --noEmit (strict)
-npm test            # vitest run
-npm run test:ui     # vitest with browser UI (live feedback while developing)
-npm run e2e         # playwright smoke tests (first run: npx playwright install chromium)
+make check         # typecheck + lint + unit tests (vitest)
+make dev           # vite dev server with the API v1 mock
+make dist          # compile schema → tsc → vite build → dist/editor.html
+make verify        # assert dist/ contains exactly a self-contained editor.html
+make e2e           # playwright suites (first run: npx playwright install chromium)
 ```
 
+After changing `schema/microci-pipeline.schema.json`, run
+`npm run compile-schema` to regenerate the precompiled validator
+(`src/generated/`).
+
 Tests live in `test/` and share fixtures in `test/fixtures/`, including the
-repository's real `.microCI.yml` as a real-world fixture. End-to-end smoke
-tests live in `e2e/` and boot the Vite dev server automatically.
+repository's real `.microCI.yml` as a real-world fixture. End-to-end tests
+live in `e2e/` (smoke, embedded, artifact, accessibility) and boot the Vite
+dev server automatically.
 
 ## License
 
