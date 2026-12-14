@@ -8,6 +8,7 @@ import {
 } from '../engine/index.js';
 import { Badge } from '@/components/ui/badge';
 import { createBrowserStorage, loadDraft, saveDraft } from './draft-store.js';
+import { ExportButton } from './ExportButton.js';
 import { IssuesPanel } from './IssuesPanel.js';
 import { StepList } from './StepList.js';
 import { validatePipeline } from './validation.js';
@@ -77,6 +78,9 @@ export function App() {
         <p className="text-xs text-muted-foreground">
           Your pipeline. Your perimeter. Your editor.
         </p>
+        <div className="ml-auto">
+          <ExportButton source={source} />
+        </div>
       </header>
 
       <div className="grid min-h-0 flex-1 grid-cols-[3fr_2fr]">
