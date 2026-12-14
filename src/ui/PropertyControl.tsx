@@ -18,7 +18,6 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { type FieldDescriptor, type ValuePresence, presenceOf } from './property-controls.js';
-
 interface PropertyControlProps {
   field: FieldDescriptor;
   doc: PipelineDocument;
@@ -116,9 +115,22 @@ interface ScalarInputProps {
 function ScalarInput({ id, field, doc, path, onApply }: ScalarInputProps) {
   const value = doc.getValue(path);
 
+  if (field.kind === 'list' && Array.isArray(value)) {
+    return <ListControl id={id} field={field} doc={doc} path={path} onApply={onApply} />;
+  }
+
+  if (field.kind === 'map' && isPlainRecord(value)) {
+    return <MapControl id={id} field={field} doc={doc} path={path} onApply={onApply} />;
+  }
+
   // Non-conforming value types are shown read-only; the YAML editor remains
   // the source of truth so nothing is ever dropped silently.
-  if (field.kind !== 'text' && field.kind !== 'boolean' && typeof value !== 'string') {
+  if (
+    field.kind !== 'text' &&
+    field.kind !== 'boolean' &&
+    field.kind !== 'number' &&
+    typeof value !== 'string'
+  ) {
     return (
       <div className="flex items-center gap-2">
         <Input
@@ -129,6 +141,19 @@ function ScalarInput({ id, field, doc, path, onApply }: ScalarInputProps) {
           title="Non-string value; edit it in the YAML source"
         />
       </div>
+    );
+  }
+
+  if (field.kind === 'number' && (typeof value === 'number' || typeof value === 'string')) {
+    return (
+      <NumberInput
+        id={id}
+        value={value}
+        onCommit={(next) => {
+          if (next === value) return;
+          onApply((d) => d.setValue(path, next));
+        }}
+      />
     );
   }
 
@@ -197,6 +222,160 @@ function ScalarInput({ id, field, doc, path, onApply }: ScalarInputProps) {
       className="text-sm"
     />
   );
+}
+
+/** Numeric input tolerant of string-encoded numbers in the source. */
+function NumberInput({
+  id,
+  value,
+  onCommit,
+}: {
+  id: string;
+  value: number | string;
+  onCommit: (next: number | string) => void;
+}) {
+  return (
+    <Input
+      key={`${id}-${value}`}
+      id={id}
+      inputMode="decimal"
+      defaultValue={String(value)}
+      onBlur={(event) => {
+        const text = event.target.value;
+        if (text.trim().length === 0) {
+          onCommit('');
+          return;
+        }
+        const parsed = Number(text);
+        onCommit(Number.isNaN(parsed) ? text : parsed);
+      }}
+      className="text-sm"
+    />
+  );
+}
+
+/** Editable list of strings (YAML sequence of scalars). */
+function ListControl({
+  id,
+  field,
+  doc,
+  path,
+  onApply,
+}: ScalarInputProps) {
+  const value = doc.getValue(path);
+  const items = Array.isArray(value) ? (value as unknown[]) : [];
+
+  const commitItems = (next: unknown[]) => {
+    onApply((d) => d.setValue(path, next));
+  };
+
+  return (
+    <div className="flex flex-col gap-1">
+      {items.map((item, index) => (
+        <div key={`${path}-${index}`} className="flex items-center gap-1">
+          <Input
+            id={items.length > 0 ? `${id}-${index}` : id}
+            aria-label={`${field.label} item ${index + 1}`}
+            defaultValue={typeof item === 'string' ? item : JSON.stringify(item)}
+            readOnly={typeof item !== 'string'}
+            onBlur={(event) => {
+              const next = [...items];
+              next[index] = event.target.value;
+              commitItems(next);
+            }}
+            className="h-8 text-sm"
+          />
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={`Remove ${field.label} item ${index + 1}`}
+            title="Remove this item"
+            onClick={() => commitItems(items.filter((_, i) => i !== index))}
+          >
+            ×
+          </Button>
+        </div>
+      ))}
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => commitItems([...items.map((item) => (typeof item === 'string' ? item : '')), ''])}
+      >
+        + Add item
+      </Button>
+    </div>
+  );
+}
+
+/** Editable mapping of scalar values (e.g. envs), one row per key. */
+function MapControl({ id, field, doc, path, onApply }: ScalarInputProps) {
+  const value = doc.getValue(path);
+  const record = isPlainRecord(value) ? value : {};
+  const entries = Object.entries(record);
+  const [newKey, setNewKey] = useState('');
+
+  const addKey = () => {
+    const key = newKey.trim();
+    if (key.length === 0 || key in record) return;
+    setNewKey('');
+    onApply((d) => d.setOrCreate(`${path}.${key}`, ''));
+  };
+
+  return (
+    <div className="flex flex-col gap-1">
+      {entries.map(([key, entryValue]) => {
+        const scalar = entryValue === null || ['string', 'number', 'boolean'].includes(typeof entryValue);
+        return (
+          <div key={`${path}.${key}`} className="flex items-center gap-1">
+            <span className="w-28 shrink-0 truncate font-mono text-xs text-muted-foreground" title={key}>
+              {key}
+            </span>
+            <Input
+              id={`${id}.${key}`}
+              aria-label={`${field.label} ${key}`}
+              defaultValue={scalar ? String(entryValue) : JSON.stringify(entryValue)}
+              readOnly={!scalar}
+              onBlur={(event) => {
+                const next = event.target.value;
+                if (next === String(entryValue)) return;
+                onApply((d) => d.setValue(`${path}.${key}`, next));
+              }}
+              className="h-8 text-sm"
+            />
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={`Remove ${field.label} entry ${key}`}
+              title="Remove this entry"
+              onClick={() => onApply((d) => d.removeKey(`${path}.${key}`))}
+            >
+              ×
+            </Button>
+          </div>
+        );
+      })}
+      <div className="flex items-center gap-1">
+        <Input
+          id={`${id}.new-key`}
+          aria-label={`New ${field.label} key`}
+          value={newKey}
+          onChange={(event) => setNewKey(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') addKey();
+          }}
+          placeholder="new key…"
+          className="h-8 text-sm"
+        />
+        <Button size="sm" variant="outline" onClick={addKey}>
+          + Add
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** Read-only rendering of keys the schema does not know about. */

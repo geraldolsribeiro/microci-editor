@@ -44,6 +44,30 @@ test('selecting a step in the nav shows it in the inspector', async ({ page }) =
   await expect(inspector(page).getByLabel('Name')).toHaveValue('build');
 });
 
+test('selecting a plugin exposes its fields and updates the YAML', async ({ page }) => {
+  await page.goto('/');
+
+  await nav(page).getByRole('button', { name: /build/ }).click();
+  const pluginSelect = inspector(page).getByLabel('Plugin');
+  await expect(pluginSelect).toHaveValue('');
+
+  await pluginSelect.selectOption('git_publish');
+
+  // The git_publish catalog fields become editable… (git_url is required by
+  // the schema and absent, so it starts with the "Set" affordance).
+  const gitUrlControl = inspector(page).getByText('Git Url').locator('..');
+  await gitUrlControl.getByRole('button', { name: 'Set' }).click();
+  const gitUrl = inspector(page).getByLabel('Git Url');
+  await expect(gitUrl).toBeEnabled();
+  await gitUrl.fill('https://example.com/site.git');
+  await gitUrl.press('Tab');
+
+  // …the YAML source reflects the plugin…
+  await expect(page.locator('.cm-content')).toContainText('git_publish');
+  // …and the document stays schema-valid.
+  await expect(page.getByText('No errors')).toBeVisible();
+});
+
 test('parse errors surface in the diagnostics panel', async ({ page }) => {
   await page.goto('/');
 
