@@ -150,3 +150,48 @@ describe('moveStep', () => {
     expect(d.getSteps().map((s) => s.name)).toEqual(['build', 'test']);
   });
 });
+describe('ensureSteps', () => {
+  it('creates a steps sequence in an empty document', () => {
+    const d = doc('');
+    d.ensureSteps();
+    d.addStep({ name: 'first', run: 'echo hi' });
+    expect(d.getSteps().map((s) => s.name)).toEqual(['first']);
+    expect(d.stringify()).toContain('steps:');
+  });
+
+  it('creates the steps key when the document has none', () => {
+    const d = doc('name: solo\n');
+    d.ensureSteps();
+    d.addStep({ name: 'only', run: 'true' });
+    const out = d.stringify();
+    expect(out).toContain('name: solo');
+    expect(d.getSteps().map((s) => s.name)).toEqual(['only']);
+  });
+
+  it('replaces an empty steps value with a sequence', () => {
+    const d = doc('name: solo\nsteps:\n');
+    d.ensureSteps();
+    d.addStep({ name: 'only', run: 'true' });
+    expect(d.getSteps()).toHaveLength(1);
+  });
+
+  it('is a no-op when steps is already a sequence', () => {
+    const d = doc();
+    const before = d.stringify();
+    d.ensureSteps();
+    expect(d.isModified()).toBe(false);
+    expect(d.stringify()).toBe(before);
+  });
+
+  it('rejects a non-sequence steps value without mutating', () => {
+    const d = doc('steps: nope\n');
+    expect(() => d.ensureSteps()).toThrow(OperationError);
+    expect(d.stringify()).toBe('steps: nope\n');
+  });
+
+  it('rejects a non-mapping root without mutating', () => {
+    const d = doc('- one\n- two\n');
+    expect(() => d.ensureSteps()).toThrow(OperationError);
+    expect(d.stringify()).toBe('- one\n- two\n');
+  });
+});

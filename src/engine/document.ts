@@ -17,11 +17,11 @@ import {
   parseDocument,
   stringify,
   YAMLMap,
+  YAMLSeq,
   type Document,
   type Node,
   type Pair,
   type Scalar,
-  type YAMLSeq,
 } from 'yaml';
 
 import { cloneNode } from './node-clone.js';
@@ -76,6 +76,16 @@ export interface PipelineDocument {
 
   /** Read-only summary of `steps`, in document order. */
   getSteps(): readonly StepSummary[];
+
+  /**
+   * Ensure a `steps` sequence exists. Creates the root mapping and the
+   * `steps` key when absent, and replaces an empty `steps` value with a new
+   * sequence. No-op when `steps` is already a sequence.
+   *
+   * @throws {OperationError} `steps` exists in an incompatible shape, or the
+   * root is not a mapping.
+   */
+  ensureSteps(): void;
 
   /**
    * Adds a step to `steps`. `name` and `description` keys are placed first,
@@ -246,6 +256,39 @@ export class PipelineDocumentImpl implements PipelineDocument {
       index,
       name: stepName(item),
     }));
+  }
+
+  ensureSteps(): void {
+    let root = this.#doc.contents;
+    if (root === null) {
+      root = new YAMLMap();
+      this.#doc.contents = root;
+    }
+    if (!isMap(root)) {
+      throw new OperationError('Root is not a mapping; cannot add steps.');
+    }
+
+    const pair = this.#findPair(root, { type: 'key', name: 'steps' });
+    const existing = pair?.value ?? null;
+    if (pair !== undefined && isSeq(existing)) return;
+    if (
+      existing !== null &&
+      existing !== undefined &&
+      !isScalar(existing)
+    ) {
+      throw new OperationError("'steps' exists but is not a sequence.");
+    }
+    if (isScalar(existing) && existing.value !== null) {
+      throw new OperationError("'steps' exists but is not a sequence.");
+    }
+
+    const seq = new YAMLSeq();
+    if (pair !== undefined) {
+      pair.value = seq;
+    } else {
+      root.set('steps', seq);
+    }
+    this.#markModified();
   }
 
   addStep(step: Record<string, unknown>, atIndex?: number): void {
