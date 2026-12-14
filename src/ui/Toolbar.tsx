@@ -21,6 +21,11 @@ import type { EditorState } from '../application/editor-controller.js';
 
 interface ToolbarProps {
   state: EditorState;
+  /**
+   * Whether local replacement (New / Open / Import) is allowed. Standalone:
+   * yes; embedded: no — the server owns the configuration.
+   */
+  canReplace?: boolean;
   onNew: () => void;
   onOpen: () => void;
   onSave: () => void;
@@ -35,6 +40,7 @@ interface ToolbarProps {
 
 export function Toolbar({
   state,
+  canReplace = true,
   onNew,
   onOpen,
   onSave,
@@ -55,20 +61,21 @@ export function Toolbar({
         <ToolbarButton
           label="New configuration"
           shortcut="—"
-          disabled={state.loading}
+          disabled={state.loading || !canReplace}
           onClick={onNew}
           icon={<FilePlus aria-hidden />}
         />
         <ToolbarButton
           label="Open configuration"
           shortcut="Ctrl/Cmd+O"
-          disabled={state.loading}
+          disabled={state.loading || !canReplace}
           onClick={onOpen}
           icon={<FolderOpen aria-hidden />}
         />
         <ToolbarButton
           label="Import YAML file"
           shortcut="—"
+          disabled={state.loading || !canReplace}
           onClick={onOpen}
           icon={<Upload aria-hidden />}
         />

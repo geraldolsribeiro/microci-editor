@@ -6,6 +6,15 @@ import {
   PipelineDocumentImpl,
 } from '../engine/index.js';
 import { EditorController } from '../application/editor-controller.js';
+import { consumeBootstrap } from '../api/bootstrap.js';
+import { createApiClient } from '../api/client.js';
+import type {
+  Configuration,
+  ConfigurationStorage,
+  EditorMode,
+  SaveResult,
+} from '../storage/configuration.js';
+import { createServerStorage } from '../storage/server-storage.js';
 import {
   clearAllDrafts,
   createBrowserStorage,
@@ -28,6 +37,7 @@ import {
 import { downloadYaml } from './export.js';
 import { readYamlFile, type ImportResult } from './import-file.js';
 import { Button } from '@/components/ui/button';
+import { ConflictDialog } from './ConflictDialog.js';
 import { ConfirmDialog } from './ConfirmDialog.js';
 import { DiagnosticsPanel } from './DiagnosticsPanel.js';
 import { DraftBanner } from './DraftBanner.js';
@@ -55,7 +65,56 @@ interface ConfirmRequest {
   action: () => void;
 }
 
-const controller = new EditorController(standaloneStorage);
+/**
+ * Deployment bootstrap (spec Phase E): the `#mode=embedded&token=…` fragment
+ * is consumed once — the token moves to sessionStorage and the URL is
+ * scrubbed. Embedded failures report an error state; there is no silent
+ * fallback to standalone.
+ */
+const bootstrapResult = consumeBootstrap(
+  window.location.hash,
+  window.sessionStorage,
+  (url) => window.history.replaceState(null, '', url),
+);
+
+export const editorMode: EditorMode =
+  bootstrapResult.mode === 'embedded' && 'token' in bootstrapResult
+    ? 'embedded'
+    : 'standalone';
+
+function failingStorage(message: string): ConfigurationStorage {
+  return {
+    async load(): Promise<Configuration> {
+      throw new Error(message);
+    },
+    async save(): Promise<SaveResult> {
+      throw new Error(message);
+    },
+  };
+}
+
+const embeddedErrorMessage =
+  bootstrapResult.mode === 'embedded' && 'error' in bootstrapResult
+    ? bootstrapResult.error
+    : null;
+
+const embeddedToken =
+  bootstrapResult.mode === 'embedded' && 'token' in bootstrapResult
+    ? bootstrapResult.token
+    : null;
+
+const controller =
+  editorMode === 'embedded' && embeddedErrorMessage === null && embeddedToken !== null
+    ? new EditorController(
+        createServerStorage(createApiClient({ token: embeddedToken }), {
+          drafts: gatedDraftStorage,
+        }),
+      )
+    : new EditorController(
+        editorMode === 'embedded' && embeddedErrorMessage !== null
+          ? failingStorage(embeddedErrorMessage)
+          : standaloneStorage,
+      );
 
 /** Autosave debounce for draft persistence (spec: never lose work). */
 const AUTOSAVE_DELAY_MS = 800;
@@ -114,8 +173,10 @@ export function App() {
   }, [stepCount]);
 
   // Debounced autosave: keeps the standalone draft fresh so a refresh never
-  // loses work (spec §11 adapted for standalone mode).
+  // loses work (spec §11 adapted for standalone mode). Embedded saves are
+  // explicit — the server is the source of truth and gets no autosave storm.
   useEffect(() => {
+    if (editorMode === 'embedded') return;
     if (state.loading || state.saving || !state.dirty) return;
     const timer = window.setTimeout(() => {
       void controller.save();
@@ -152,6 +213,7 @@ export function App() {
   );
 
   const handleNew = useCallback(() => {
+    if (editorMode === 'embedded') return;
     const open = () => replaceConfiguration(STANDALONE_FILENAME, NEW_CONFIG_SOURCE);
     if (controller.getState().dirty) {
       setConfirmRequest({
@@ -190,6 +252,9 @@ export function App() {
   );
 
   const openFilePicker = useCallback(() => {
+    // In embedded mode the configuration is managed by the server; local
+    // replace (new/import) is disabled.
+    if (editorMode === 'embedded') return;
     const input = fileInputRef.current;
     if (input === null) return;
     input.value = '';
@@ -236,7 +301,9 @@ export function App() {
 
   // Draft recovery offer: after the first successful load, offer the
   // restored unsaved draft (same identity) with a "start fresh" escape.
+  // Standalone only — embedded drafts are crash-recovery caches, not offers.
   useEffect(() => {
+    if (editorMode === 'embedded') return;
     if (state.loading || draftCheckDone.current) return;
     draftCheckDone.current = true;
     const draft = loadDraft(browserDraftStorage, 'standalone', STANDALONE_IDENTITY);
@@ -316,6 +383,18 @@ export function App() {
 
   return (
     <main className="flex h-dvh flex-col bg-background text-foreground">
+      {state.config === null && state.loadError !== null && !state.loading ? (
+        // Fatal load failure (standalone read error or embedded bootstrap):
+        // no silent fallback, an explicit error and a retry affordance.
+        <div className="m-auto flex max-w-md flex-col items-center gap-4 p-6 text-center">
+          <h1 className="text-lg font-semibold">microCI Editor could not start</h1>
+          <p role="alert" className="text-sm text-muted-foreground">
+            {state.loadError}
+          </p>
+          <Button onClick={() => controller.init()}>Retry</Button>
+        </div>
+      ) : (
+        <>
       <header className="flex items-center gap-2 border-b px-3 py-1.5">
         <h1 className="text-sm font-semibold tracking-tight">microCI Editor</h1>
         <p className="hidden text-xs text-muted-foreground sm:block">
@@ -335,6 +414,7 @@ export function App() {
 
       <Toolbar
         state={state}
+        canReplace={editorMode === 'standalone'}
         onNew={handleNew}
         onOpen={openFilePicker}
         onSave={handleSave}
@@ -427,7 +507,7 @@ export function App() {
         warningCount={state.warnings.length}
         panes={panes}
         onTogglePane={togglePane}
-        mode="standalone"
+        mode={editorMode}
       />
 
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
@@ -451,6 +531,23 @@ export function App() {
         }}
         onCancel={() => setConfirmRequest(null)}
       />
+
+      {state.conflict !== null && (
+        <ConflictDialog
+          open
+          serverSource={state.conflict.serverSource}
+          localSource={state.source}
+          filename={state.config?.filename ?? 'pipeline.yml'}
+          onReloadServer={() => controller.resolveConflict('reload-server')}
+          onKeepLocal={() => controller.resolveConflict('keep-local')}
+          onDownloadLocal={() => {
+            const name = state.config?.filename ?? 'pipeline.yml';
+            downloadYaml(state.source, name);
+          }}
+        />
+      )}
+        </>
+      )}
     </main>
   );
 }
