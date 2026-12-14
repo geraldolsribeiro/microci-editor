@@ -1,4 +1,6 @@
-import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+
+import { ArrowDown, ArrowUp, ChevronRight, Copy, Plus, Trash2 } from 'lucide-react';
 
 import type { PipelineDocument } from '../engine/index.js';
 import { Button } from '@/components/ui/button';
@@ -86,12 +88,25 @@ interface StepCardProps {
 function StepCard({ doc, index, count, onApply }: StepCardProps) {
   const title = readString(doc, `steps.${index}.name`) ?? '(unnamed step)';
   const note = doc.getComment(`steps.${index}`)?.commentBefore ?? '';
+  // Steps start collapsed; the user expands the ones they want to edit.
+  const [open, setOpen] = useState(false);
 
   return (
     <Card size="sm">
       <CardHeader>
         <CardTitle className="truncate text-sm" title={title}>
-          {truncate(title, 40)}
+          <button
+            type="button"
+            className="flex w-full items-center gap-1.5 text-left"
+            aria-expanded={open}
+            onClick={() => setOpen((value) => !value)}
+          >
+            <ChevronRight
+              className={`size-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`}
+              aria-hidden
+            />
+            <span className="truncate">{truncate(title, 40)}</span>
+          </button>
         </CardTitle>
         <CardAction className="flex gap-0.5">
           <Button
@@ -130,7 +145,8 @@ function StepCard({ doc, index, count, onApply }: StepCardProps) {
           </Button>
         </CardAction>
       </CardHeader>
-      <CardContent className="flex flex-col gap-2">
+      {open && (
+        <CardContent className="flex flex-col gap-2">
         {STEP_FIELDS.map((field) => (
           <StepField
             key={field.key}
@@ -164,8 +180,9 @@ function StepCard({ doc, index, count, onApply }: StepCardProps) {
               );
             }}
           />
-        </div>
-      </CardContent>
+          </div>
+        </CardContent>
+      )}
     </Card>
   );
 }
