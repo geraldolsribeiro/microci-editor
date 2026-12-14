@@ -13,7 +13,7 @@ MAKEFLAGS += --no-builtin-rules
 
 .DELETE_ON_ERROR:
 
-.PHONY: help install run test test-watch typecheck check build dist preview lint e2e clean distclean
+.PHONY: help install run test test-watch typecheck check build dist preview lint lint-fix verify compile-schema e2e clean distclean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -46,8 +46,17 @@ dist: build ## Alias for build (production bundle in dist/)
 preview: build ## Serve the production bundle locally
 	npx vite preview
 
-lint: ## Check for typos with typos-cli (if installed)
-	npx typos-cli .
+lint: ## Lint the codebase (ESLint + typescript-eslint)
+	npm run lint
+
+lint-fix: ## Lint and apply autofixes
+	npm run lint -- --fix
+
+compile-schema: ## Regenerate the precompiled pipeline schema validator
+	npm run compile-schema
+
+verify: ## Verify the single-file artifact (dist/ contains exactly editor.html)
+	npm run verify:artifact
 
 clean: ## Remove the dist/ output
 	rm -rf dist

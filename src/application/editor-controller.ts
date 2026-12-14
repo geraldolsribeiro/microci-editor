@@ -67,7 +67,6 @@ export class EditorController {
   readonly #coalesceWindowMs: number;
 
   #config: Configuration | null = null;
-  #originalSource = '';
   #source = '';
   #lastSavedSource = '';
   #revision: string | undefined;
@@ -319,7 +318,6 @@ export class EditorController {
 
   #adoptConfiguration(config: Configuration, source: string): void {
     this.#config = config;
-    this.#originalSource = config.source;
     this.#source = source;
     this.#lastSavedSource = config.source;
     this.#revision = config.revision;

@@ -28,8 +28,13 @@ export function YamlEditor({ value, onValueChange, ariaLabel = 'YAML source', re
   const viewRef = useRef<EditorView | null>(null);
   const valueRef = useRef(value);
   const onValueChangeRef = useRef(onValueChange);
-  valueRef.current = value;
-  onValueChangeRef.current = onValueChange;
+
+  // Keep the latest value/callback available to the editor's event handlers.
+  // Declared before the mount effect so the initial document sees `value`.
+  useEffect(() => {
+    valueRef.current = value;
+    onValueChangeRef.current = onValueChange;
+  });
 
   useEffect(() => {
     const host = hostRef.current;
@@ -57,7 +62,6 @@ export function YamlEditor({ value, onValueChange, ariaLabel = 'YAML source', re
       viewRef.current = null;
     };
     // The editor is created once; `value` syncs through the effect below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

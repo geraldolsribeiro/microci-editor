@@ -1,12 +1,12 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 /** The pipeline navigation pane on the left of the app. */
-function nav(page: import('@playwright/test').Page) {
+function nav(page: Page) {
   return page.getByRole('navigation', { name: 'Pipeline navigation' });
 }
 
 /** The structured inspector pane in the middle of the app. */
-function inspector(page: import('@playwright/test').Page) {
+function inspector(page: Page) {
   return page.getByRole('region', { name: 'Pipeline inspector' });
 }
 

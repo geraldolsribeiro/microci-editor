@@ -9,7 +9,7 @@
  * editor scrubs the token from the URL and stores it in sessionStorage.
  */
 
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { IncomingMessage } from 'node:http';
 
 import type { Plugin } from 'vite';
 

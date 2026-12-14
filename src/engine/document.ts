@@ -16,7 +16,6 @@ import {
   isScalar,
   isSeq,
   parseDocument,
-  stringify,
   YAMLMap,
   YAMLSeq,
   YAMLWarning,
@@ -676,7 +675,7 @@ function nodeToPlain(
         aliasLimit ?? PipelineDocumentImpl.MAX_ALIAS_RESOLUTIONS,
       mapAsMap: false,
     });
-  } catch (error) {
+  } catch {
     // An alias graph too deep to resolve within the cap is refused rather
     // than partially expanded.
     throw new OperationError(
