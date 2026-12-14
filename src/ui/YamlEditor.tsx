@@ -44,6 +44,8 @@ export function YamlEditor({ value, onValueChange, ariaLabel = 'YAML source', re
       basicSetup,
       yaml(),
       EditorView.lineWrapping,
+      // The contenteditable host carries the region's accessible name.
+      EditorView.contentAttributes.of({ 'aria-label': ariaLabel }),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) {
           onValueChangeRef.current(update.state.doc.toString());
@@ -61,8 +63,9 @@ export function YamlEditor({ value, onValueChange, ariaLabel = 'YAML source', re
       view.destroy();
       viewRef.current = null;
     };
-    // The editor is created once; `value` syncs through the effect below.
-  }, []);
+    // The editor is created once per accessible-name identity; `value` syncs
+    // through the effect below.
+  }, [ariaLabel]);
 
   useEffect(() => {
     const view = viewRef.current;
