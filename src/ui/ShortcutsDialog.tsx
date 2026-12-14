@@ -7,9 +7,10 @@ import {
 } from '@/components/ui/dialog';
 
 const SHORTCUTS: Array<{ combo: string; description: string }> = [
-  { combo: 'Ctrl/Cmd + S', description: 'Save draft to this browser' },
+  { combo: 'Ctrl/Cmd + S', description: 'Save the current configuration' },
   { combo: 'Ctrl/Cmd + Z', description: 'Undo the last change' },
   { combo: 'Ctrl/Cmd + Shift + Z', description: 'Redo the last undone change' },
+  { combo: 'Ctrl/Cmd + Y', description: 'Redo the last undone change' },
   { combo: 'Ctrl/Cmd + Enter', description: 'Re-parse and clear errors' },
   { combo: '?', description: 'Show this shortcut help' },
   { combo: 'Tab', description: 'Move between editor fields' },

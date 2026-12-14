@@ -332,9 +332,13 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    // Typing targets include CodeMirror's contenteditable host: global
+    // shortcuts must never fire (or swallow keys) while the user types.
     const isTypingTarget = (target: EventTarget | null): boolean =>
       target instanceof HTMLElement &&
-      (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA');
+      (target.isContentEditable ||
+        target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA');
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.isComposing) return;

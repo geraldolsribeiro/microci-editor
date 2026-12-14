@@ -110,3 +110,15 @@ test('import, edit, undo/redo and download preserve comments', async ({ page }) 
   expect(content).toContain('# note for test');
   expect(content).toContain('name: build-renamed');
 });
+
+test('typing ? in the YAML editor inserts it instead of opening shortcuts', async ({ page }) => {
+  await page.goto('/');
+
+  const editor = page.locator('.cm-content');
+  await editor.click();
+  await page.keyboard.type('?');
+
+  // The keystroke reaches the editor; the global shortcut stays out of the way.
+  await expect(editor).toContainText('?');
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toHaveCount(0);
+});
