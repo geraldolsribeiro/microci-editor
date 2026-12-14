@@ -18,6 +18,7 @@ import {
   stringify,
   YAMLMap,
   YAMLSeq,
+  YAMLWarning,
   type Document,
   type Node,
   type Pair,
@@ -43,6 +44,9 @@ export interface PipelineDocument {
 
   /** Parser warnings collected during parse (non-fatal). */
   getWarnings(): readonly string[];
+
+  /** The whole document as plain, alias-resolved JavaScript data. */
+  toPlain(): unknown;
 
   /** Serialize the document. Unmodified documents export their original source. */
   stringify(): string;
@@ -170,6 +174,7 @@ export class PipelineDocumentImpl implements PipelineDocument {
         error: new PipelineParseError(first.message, start?.line, start?.col),
       };
     }
+    collectDuplicateKeyWarnings(doc);
     return { ok: true, document: new PipelineDocumentImpl(source, doc) };
   }
 
@@ -183,6 +188,12 @@ export class PipelineDocumentImpl implements PipelineDocument {
 
   getWarnings(): readonly string[] {
     return this.#doc.warnings.map((warning) => String(warning.message));
+  }
+
+  toPlain(): unknown {
+    const contents = this.#doc.contents;
+    if (contents === null) return null;
+    return nodeToPlain(contents, this.#doc);
   }
 
   stringify(): string {
@@ -552,6 +563,70 @@ function nodeToPlain(node: Node, doc: Document): unknown {
     maxAliasCount: Number.POSITIVE_INFINITY,
     mapAsMap: false,
   });
+}
+
+/**
+ * Scan every mapping for repeated string keys and record each duplicate as a
+ * non-fatal warning, so editors can surface them without refusing to open
+ * the file. Duplicate keys collapse during `toJS` (last wins), which would
+ * otherwise hide the problem from validation.
+ */
+function collectDuplicateKeyWarnings(doc: Document): void {
+  const walk = (node: Node | null | undefined): void => {
+    if (node === null || node === undefined) return;
+    if (isMap(node)) {
+      const seen = new Set<string>();
+      for (const entry of node.items) {
+        const pair = entry as Pair;
+        const keyName = scalarKeyName(pair.key as Node);
+        if (keyName === undefined) continue;
+        if (seen.has(keyName)) {
+          const keyNode = pair.key as Node;
+          const range = keyNode.range ?? [0, 0];
+          const pos = positionAt(doc, range[0]);
+          doc.warnings.push(
+            new YAMLWarning(
+              [range[0], range[1]],
+              'DUPLICATE_KEY',
+              `Duplicate key "${keyName}" at line ${pos.line}.`,
+            ),
+          );
+        } else {
+          seen.add(keyName);
+        }
+        walk(pair.value as Node | null | undefined);
+      }
+      return;
+    }
+    if (isSeq(node)) {
+      for (const item of node.items) walk(item as Node | null | undefined);
+    }
+  };
+  walk(doc.contents);
+}
+
+/** The key name of a scalar key node, or undefined for non-string keys. */
+function scalarKeyName(key: Node): string | undefined {
+  if (!isScalar(key)) return undefined;
+  const value = key.value;
+  return typeof value === 'string' ? value : undefined;
+}
+
+/** Convert a character offset into a 1-based line/column pair. */
+function positionAt(doc: Document, offset: number): { line: number; col: number } {
+  const source = doc.toString();
+  let line = 1;
+  let col = 1;
+  const end = Math.min(offset, source.length);
+  for (let i = 0; i < end; i += 1) {
+    if (source[i] === '\n') {
+      line += 1;
+      col = 1;
+    } else {
+      col += 1;
+    }
+  }
+  return { line, col };
 }
 
 function stepName(item: unknown): string | undefined {

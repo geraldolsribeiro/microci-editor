@@ -191,3 +191,54 @@ describe('preservation invariants', () => {
     expect(out).toContain('# Full-line comment between sequence items.');
   });
 });
+describe('duplicate keys', () => {
+  it('reports duplicate keys as warnings with line numbers', () => {
+    const result = PipelineDocumentImpl.parse(
+      'microciVersion: "1"\nsteps:\n  - name: a\n    name: b\n    only: main\n',
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const warnings = result.document.getWarnings();
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('Duplicate key "name"');
+    expect(warnings[0]).toContain('line 4');
+  });
+
+  it('reports duplicates inside nested mappings too', () => {
+    const result = PipelineDocumentImpl.parse('a:\n  b: 1\n  b: 2\n');
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.document.getWarnings()).toHaveLength(1);
+  });
+
+  it('leaves clean documents warning-free', () => {
+    expect(parseFixture('kitchen-sink.yml').getWarnings()).toEqual([]);
+  });
+
+  it('still opens documents with duplicate keys', () => {
+    const result = PipelineDocumentImpl.parse('steps:\n  - name: a\n    name: b\n');
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // toJS collapses duplicates (last wins); the warning is how we surface it.
+    expect(result.document.toPlain()).toEqual({ steps: [{ name: 'b' }] });
+  });
+});
+
+describe('toPlain', () => {
+  it('returns the whole document as alias-resolved plain data', () => {
+    const doc = parseFixture('kitchen-sink.yml');
+    const plain = doc.toPlain() as { steps: Array<Record<string, unknown>> };
+    expect(plain.steps).toHaveLength(2);
+    expect(plain.steps[0]?.name).toBe('build');
+    // The merge key stays visible as `<<` with its alias resolved.
+    expect(plain.steps[0]?.['<<']).toEqual({ network: 'bridge', docker: 'node:20' });
+    expect(plain.steps[1]?.run_as).toBe('test');
+  });
+
+  it('returns null for an empty document', () => {
+    const result = PipelineDocumentImpl.parse('');
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.document.toPlain()).toBeNull();
+  });
+});

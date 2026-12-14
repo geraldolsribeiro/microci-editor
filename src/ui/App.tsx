@@ -6,7 +6,9 @@ import {
   type ParseResult,
 } from '../engine/index.js';
 import { createBrowserStorage, loadDraft, saveDraft } from './draft-store.js';
+import { IssuesPanel } from './IssuesPanel.js';
 import { StepList } from './StepList.js';
+import { validatePipeline } from './validation.js';
 import { YamlEditor } from './YamlEditor.js';
 
 const DEFAULT_SOURCE = [
@@ -44,6 +46,12 @@ export function App() {
 
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const issues = useMemo(
+    () => (parseResult.ok ? validatePipeline(parseResult.document) : []),
+    [parseResult],
+  );
+  const warnings = parseResult.ok ? parseResult.document.getWarnings() : [];
+
   /** Apply an engine mutation to a fresh parse of the current source. */
   const apply = useCallback((mutate: (doc: PipelineDocument) => void) => {
     setSource((prev) => {
@@ -74,6 +82,7 @@ export function App() {
 
         <section className="summary-pane" aria-label="Pipeline summary">
           <ParseStatus result={parseResult} />
+          <IssuesPanel issues={issues} warnings={warnings} />
           {actionError !== null && (
             <p className="action-error" role="alert">
               {actionError}

@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://microci.dev/schemas/microci-pipeline.json",
+  "title": "microCI pipeline",
+  "description": "Schema for microCI workflow files (.microCI.yml). Known keys are type-checked; unknown keys are allowed and preserved, matching the editor's comment-preserving philosophy.",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "microciVersion": {
+      "type": "string",
+      "description": "MicroCI schema version, e.g. \"1\"."
+    },
+    "steps": {
+      "type": "array",
+      "description": "Ordered pipeline steps.",
+      "items": { "$ref": "#/$defs/step" }
+    }
+  },
+  "$defs": {
+    "step": {
+      "type": "object",
+      "description": "A single pipeline step.",
+      "required": ["name"],
+      "additionalProperties": true,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Step name shown in logs and the editor."
+        },
+        "description": {
+          "type": "string",
+          "description": "Human-readable description of the step."
+        },
+        "only": {
+          "type": "string",
+          "description": "Run this step only for the given pipeline/branch filter."
+        },
+        "run_as": {
+          "type": "string",
+          "description": "User the step runs as inside the container."
+        },
+        "network": {
+          "type": "string",
+          "description": "Container network mode, e.g. bridge or host."
+        },
+        "docker": {
+          "type": "string",
+          "description": "Docker image the step runs in."
+        },
+        "run": {
+          "type": "string",
+          "description": "Inline shell command for the step."
+        },
+        "sh": {
+          "type": "string",
+          "description": "POSIX shell script for the step."
+        },
+        "bash": {
+          "type": "string",
+          "description": "Bash script for the step."
+        },
+        "ssh": {
+          "$ref": "#/$defs/ssh"
+        },
+        "plugin": { "$ref": "#/$defs/plugin" }
+      }
+    },
+    "ssh": {
+      "type": "object",
+      "description": "SSH settings for the step.",
+      "additionalProperties": true,
+      "properties": {
+        "format": { "type": "string" },
+        "key": { "type": "string" },
+        "known_hosts": { "type": "string" }
+      }
+    },
+    "plugin": {
+      "type": "object",
+      "description": "Plugin invocation. Plugin-specific keys are free-form.",
+      "required": ["name"],
+      "additionalProperties": true,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Plugin identifier, e.g. docmd or clang-tidy."
+        }
+      }
+    }
+  }
+}
