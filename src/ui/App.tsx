@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { CircleCheck, Keyboard, TriangleAlert } from 'lucide-react';
+import { Keyboard } from 'lucide-react';
 
 import {
   type PipelineDocument,
   PipelineDocumentImpl,
-  type ParseResult,
 } from '../engine/index.js';
 import { EditorController } from '../application/editor-controller.js';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { createBrowserStorage } from '../storage/draft-store.js';
 import { createStandaloneStorage } from '../storage/standalone.js';
-import { ExportButton } from './ExportButton.js';
-import { IssuesPanel } from './IssuesPanel.js';
+import { downloadYaml } from './export.js';
+import { Button } from '@/components/ui/button';
+import { DiagnosticsPanel } from './DiagnosticsPanel.js';
+import { PipelineNav } from './PipelineNav.js';
 import { ShortcutsDialog } from './ShortcutsDialog.js';
-import { StepList } from './StepList.js';
+import { StatusBar, type PaneVisibility } from './StatusBar.js';
+import { StructuredEditor } from './StructuredEditor.js';
+import { Toolbar } from './Toolbar.js';
 import { validatePipeline } from './validation.js';
 import { YamlEditor } from './YamlEditor.js';
 
@@ -23,11 +24,15 @@ const standaloneStorage = createStandaloneStorage(browserDraftStorage);
 
 const controller = new EditorController(standaloneStorage);
 
+/** Autosave debounce for draft persistence (spec: never lose work). */
+const AUTOSAVE_DELAY_MS = 800;
+
 /**
- * App shell: YAML editor on the left, pipeline inspector on the right.
- * All document state flows through the EditorController; components never
- * call the engine directly. Edits are persisted as an identity-namespaced
- * draft so a refresh never loses work.
+ * App shell (spec: Phase C): three collapsible panes — pipeline navigation,
+ * structured editor, and YAML source — plus toolbar and status bar. All
+ * document state flows through the EditorController; components never call
+ * the engine directly. Selecting a step in one pane scrolls the others to
+ * the same step.
  */
 export function App() {
   useEffect(() => {
@@ -41,15 +46,74 @@ export function App() {
   );
 
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [savedFlash, setSavedFlash] = useState(false);
+  const [selectedStep, setSelectedStep] = useState<number | null>(null);
+  const [copyFeedback, setCopyFeedback] = useState(false);
+  const [panes, setPanes] = useState<PaneVisibility>({
+    nav: true,
+    structured: true,
+    yaml: true,
+  });
 
-  /** Save the draft, flush pending writes, and show brief feedback. */
-  const saveNow = useCallback(() => {
-    void controller.save().then((ok) => {
-      if (!ok) return;
-      setSavedFlash(true);
-      window.setTimeout(() => setSavedFlash(false), 1500);
-    });
+  const parseResult = useMemo(
+    () => PipelineDocumentImpl.parse(state.source),
+    [state.source],
+  );
+  const document = parseResult.ok ? parseResult.document : null;
+  const issues = useMemo(
+    () => (document !== null ? validatePipeline(document) : []),
+    [document],
+  );
+  const stepCount = document?.getSteps().length ?? 0;
+
+  // Keep the selection within the current step count.
+  useEffect(() => {
+    setSelectedStep((prev) =>
+      prev !== null && prev >= stepCount ? null : prev,
+    );
+  }, [stepCount]);
+
+  // Debounced autosave: keeps the standalone draft fresh so a refresh never
+  // loses work (spec §11 adapted for standalone mode).
+  useEffect(() => {
+    if (state.loading || state.saving || !state.dirty) return;
+    const timer = window.setTimeout(() => {
+      void controller.save();
+    }, AUTOSAVE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [state.source, state.loading, state.saving, state.dirty]);
+
+  /** Apply an engine mutation through the controller (with history). */
+  const apply = useCallback((mutate: (doc: PipelineDocument) => void) => {
+    controller.applyCommand(mutate);
+  }, []);
+
+  const handleSourceChange = useCallback((next: string) => {
+    controller.setSource(next, { coalesce: true });
+  }, []);
+
+  const handleSave = useCallback(() => {
+    void controller.save();
+  }, []);
+
+  const handleDownload = useCallback(() => {
+    const filename = state.config?.filename ?? 'pipeline.yml';
+    downloadYaml(state.source, filename);
+  }, [state.source, state.config]);
+
+  const handleCopy = useCallback(() => {
+    navigator.clipboard
+      .writeText(state.source)
+      .then(() => {
+        setCopyFeedback(true);
+        window.setTimeout(() => setCopyFeedback(false), 1500);
+      })
+      .catch(() => {
+        /* Clipboard unavailable (e.g. insecure context); ignore. */
+      });
+  }, [state.source]);
+
+  const togglePane = useCallback((pane: keyof PaneVisibility) => {
+    setPanes((prev) => ({ ...prev, [pane]: !prev[pane] }));
   }, []);
 
   useEffect(() => {
@@ -63,7 +127,7 @@ export function App() {
       const key = event.key.toLowerCase();
       if (mod && key === 's') {
         event.preventDefault();
-        saveNow();
+        handleSave();
         return;
       }
       if (mod && key === 'z') {
@@ -95,57 +159,16 @@ export function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [saveNow]);
-
-  const parseResult = useMemo(
-    () => PipelineDocumentImpl.parse(state.source),
-    [state.source],
-  );
-  const issues = useMemo(
-    () => (parseResult.ok ? validatePipeline(parseResult.document) : []),
-    [parseResult],
-  );
-  const warnings = parseResult.ok ? parseResult.document.getWarnings() : [];
-
-  /** Apply an engine mutation through the controller (with history). */
-  const apply = useCallback(
-    (mutate: (doc: PipelineDocument) => void) => {
-      controller.applyCommand(mutate);
-    },
-    [],
-  );
-
-  const handleSourceChange = useCallback((next: string) => {
-    controller.setSource(next, { coalesce: true });
-  }, []);
+  }, [handleSave]);
 
   return (
     <main className="flex h-dvh flex-col bg-background text-foreground">
-      <header className="flex items-baseline gap-3 border-b px-4 py-2">
-        <h1 className="text-base font-semibold tracking-tight">microCI Editor</h1>
-        <p className="text-xs text-muted-foreground">
+      <header className="flex items-center gap-2 border-b px-3 py-1.5">
+        <h1 className="text-sm font-semibold tracking-tight">microCI Editor</h1>
+        <p className="hidden text-xs text-muted-foreground sm:block">
           Your pipeline. Your perimeter. Your editor.
         </p>
-        <div className="ml-auto flex items-center gap-2">
-          {state.dirty && (
-            <span className="text-xs text-muted-foreground" role="status">
-              Unsaved changes
-            </span>
-          )}
-          {state.saving && (
-            <span className="text-xs text-muted-foreground" role="status">
-              Saving…
-            </span>
-          )}
-          {savedFlash && (
-            <span
-              className="flex items-center gap-1 text-xs text-muted-foreground"
-              role="status"
-            >
-              <CircleCheck className="size-3.5 text-green-600" aria-hidden />
-              Saved
-            </span>
-          )}
+        <div className="ml-auto flex items-center gap-1">
           <Button
             size="icon-sm"
             variant="outline"
@@ -154,69 +177,86 @@ export function App() {
           >
             <Keyboard aria-hidden />
           </Button>
-          <ExportButton source={state.source} />
         </div>
       </header>
 
-      <div className="grid min-h-0 flex-1 grid-cols-[3fr_2fr]">
-        <section
-          className="min-h-0 border-r [&_.cm-editor]:h-full"
-          aria-label="YAML editor"
-        >
-          <YamlEditor value={state.source} onValueChange={handleSourceChange} />
-        </section>
+      <Toolbar
+        state={state}
+        onNew={() => {}}
+        onOpen={() => {}}
+        onSave={handleSave}
+        onDownload={handleDownload}
+        onReload={() => {}}
+        onUndo={() => controller.undo()}
+        onRedo={() => controller.redo()}
+        onCopy={handleCopy}
+        onSettings={() => {}}
+        copyFeedback={copyFeedback}
+      />
 
-        <section
-          className="flex min-h-0 flex-col overflow-y-auto px-4 py-3"
-          aria-label="Pipeline inspector"
-        >
-          <ParseStatus result={parseResult} />
-          {state.actionError !== null && (
-            <p
-              className="mt-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-              role="alert"
-            >
-              {state.actionError}
-            </p>
-          )}
-          <IssuesPanel issues={issues} warnings={warnings} />
-          {parseResult.ok && (
-            <StepList document={parseResult.document} onApply={apply} />
-          )}
-        </section>
+      <div className="flex min-h-0 flex-1">
+        {panes.nav && (
+          <aside className="w-60 shrink-0 overflow-hidden border-r p-2">
+            {document !== null && (
+              <PipelineNav
+                document={document}
+                selected={selectedStep}
+                onSelect={setSelectedStep}
+                onApply={apply}
+              />
+            )}
+          </aside>
+        )}
+
+        {panes.structured && (
+          <section
+            className="flex min-w-0 flex-1 flex-col overflow-y-auto border-r px-3 py-3"
+            aria-label="Pipeline inspector"
+          >
+            {document !== null ? (
+              <StructuredEditor
+                document={document}
+                selectedStep={selectedStep}
+                onApply={apply}
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                The source does not parse yet; fix the YAML to edit structured
+                properties.
+              </p>
+            )}
+            <DiagnosticsPanel
+              parseError={state.parseError}
+              issues={issues}
+              warnings={state.warnings}
+              onSelectStep={setSelectedStep}
+            />
+          </section>
+        )}
+
+        {panes.yaml && (
+          <section className="flex min-w-0 flex-1 flex-col" aria-label="YAML source">
+            <YamlEditor
+              value={state.source}
+              onValueChange={handleSourceChange}
+              revealStep={selectedStep}
+            />
+          </section>
+        )}
       </div>
 
-      <ShortcutsDialog
-        open={shortcutsOpen}
-        onOpenChange={setShortcutsOpen}
+      <StatusBar
+        state={state}
+        errorCount={
+          (state.parseError !== null ? 1 : 0) + issues.length
+        }
+        warningCount={state.warnings.length}
+        panes={panes}
+        onTogglePane={togglePane}
+        mode="standalone"
       />
-    </main>
-  );
-}
 
-function ParseStatus({ result }: { result: ParseResult<PipelineDocument> }) {
-  if (!result.ok) {
-    const { line, column } = result.error;
-    return (
-      <p
-        className="flex items-center gap-2 text-sm text-destructive"
-        role="alert"
-      >
-        <TriangleAlert className="size-4 shrink-0" aria-hidden />
-        <span>
-          Parse error
-          {line !== undefined
-            ? ` at line ${line}, column ${column ?? '?'}`
-            : ''}
-          : {result.error.message}
-        </span>
-      </p>
-    );
-  }
-  return (
-    <div className="mb-2 flex items-center gap-2">
-      <span className="text-xs text-muted-foreground">Status</span>
-      <Badge variant="secondary">Document OK</Badge>
-    </div>
+      <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+    </main>
   );
 }

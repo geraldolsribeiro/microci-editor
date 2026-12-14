@@ -9,6 +9,11 @@ interface YamlEditorProps {
   onValueChange: (value: string) => void;
   /** Accessible label for the editor region. */
   ariaLabel?: string;
+  /**
+   * Step index to reveal; when it changes, the pane scrolls to that step's
+   * first line (scroll alignment with the pipeline navigation pane).
+   */
+  revealStep?: number | null;
 }
 
 /**
@@ -18,7 +23,7 @@ interface YamlEditorProps {
  * edit through `onValueChange` and replaces its document when the parent
  * changes the value from the outside.
  */
-export function YamlEditor({ value, onValueChange, ariaLabel = 'YAML source' }: YamlEditorProps) {
+export function YamlEditor({ value, onValueChange, ariaLabel = 'YAML source', revealStep }: YamlEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const valueRef = useRef(value);
@@ -64,6 +69,18 @@ export function YamlEditor({ value, onValueChange, ariaLabel = 'YAML source' }: 
     });
   }, [value]);
 
+  // Scroll the requested step into view when the selection changes
+  // (scroll alignment with the pipeline navigation pane).
+  useEffect(() => {
+    const view = viewRef.current;
+    if (view === null || revealStep === null || revealStep === undefined) return;
+    const target = findStepLine(view, revealStep);
+    if (target === null) return;
+    view.dispatch({
+      effects: EditorView.scrollIntoView(target, { y: 'nearest', yMargin: 48 }),
+    });
+  }, [revealStep]);
+
   return (
     <div
       ref={hostRef}
@@ -72,4 +89,31 @@ export function YamlEditor({ value, onValueChange, ariaLabel = 'YAML source' }: 
       aria-label={ariaLabel}
     />
   );
+}
+
+/**
+ * Heuristic: locate the `steps:` key, then find the first sequence dash of
+ * the requested item. Returns the position to scroll to, or null when the
+ * step cannot be found.
+ */
+function findStepLine(view: EditorView, stepIndex: number): number | null {
+  const doc = view.state.doc;
+  let inSteps = false;
+  let seen = 0;
+  for (let i = 1; i <= doc.lines; i++) {
+    const line = doc.line(i);
+    const text = line.text;
+    if (!inSteps) {
+      if (/^steps\s*:/.test(text)) inSteps = true;
+      continue;
+    }
+    if (/^\s*-/.test(text)) {
+      if (seen === stepIndex) return line.from;
+      seen++;
+    } else if (/^\S/.test(text) && text !== '') {
+      // Dedented out of the steps block.
+      inSteps = /^steps\s*:/.test(text);
+    }
+  }
+  return null;
 }

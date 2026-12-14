@@ -1,7 +1,12 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
-/** The inspector panel on the right of the app. */
-function inspector(page: Page) {
+/** The pipeline navigation pane on the left of the app. */
+function nav(page: import('@playwright/test').Page) {
+  return page.getByRole('navigation', { name: 'Pipeline navigation' });
+}
+
+/** The structured inspector pane in the middle of the app. */
+function inspector(page: import('@playwright/test').Page) {
   return page.getByRole('region', { name: 'Pipeline inspector' });
 }
 
@@ -11,26 +16,35 @@ test('app boots with the default pipeline', async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: 'microCI Editor' }),
   ).toBeVisible();
-  await expect(page.getByText('Document OK')).toBeVisible();
+  await expect(page.getByText('No errors')).toBeVisible();
 
-  // Default document ships two steps; their cards render in the inspector.
-  await expect(inspector(page).getByText('build', { exact: true })).toBeVisible();
-  await expect(inspector(page).getByText('test', { exact: true })).toBeVisible();
+  // Default document ships two steps; they render in the navigation pane.
+  await expect(nav(page).getByRole('button', { name: /build/ })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: /test/ })).toBeVisible();
 });
 
 test('adding a step updates the pipeline', async ({ page }) => {
   await page.goto('/');
 
-  await page.getByRole('button', { name: 'Add step' }).click();
+  await nav(page).getByRole('button', { name: 'Add step' }).click();
 
-  // The new step card appears and the document stays valid.
-  await expect(
-    inspector(page).locator('[data-slot="card-title"]', { hasText: 'new-step' }),
-  ).toBeVisible();
-  await expect(page.getByText('Document OK')).toBeVisible();
+  // The new step appears in the navigation and the document stays valid.
+  await expect(nav(page).getByRole('button', { name: /new-step/ })).toBeVisible();
+  await expect(page.getByText('No errors')).toBeVisible();
 });
 
-test('parse errors surface in the inspector', async ({ page }) => {
+test('selecting a step in the nav shows it in the inspector', async ({ page }) => {
+  await page.goto('/');
+
+  const stepButton = nav(page).getByRole('button', { name: /build/ });
+  await stepButton.click();
+  await expect(stepButton).toHaveAttribute('aria-current', 'true');
+
+  // The structured editor now shows the selected step's fields.
+  await expect(inspector(page).getByLabel('Name')).toHaveValue('build');
+});
+
+test('parse errors surface in the diagnostics panel', async ({ page }) => {
   await page.goto('/');
 
   // Break the YAML through the CodeMirror content: an undefined alias
@@ -40,7 +54,9 @@ test('parse errors surface in the inspector', async ({ page }) => {
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('steps:\n- name: broken\n- check: *missing');
 
-  await expect(inspector(page).getByRole('alert')).toBeVisible();
+  const diagnostics = inspector(page).getByRole('region', { name: 'Diagnostics' });
+  await expect(diagnostics.getByText(/Parse error/)).toBeVisible();
+  await expect(diagnostics.getByRole('heading', { name: /1 error/ })).toBeVisible();
 });
 
 test('draft persists across reloads', async ({ page }) => {
