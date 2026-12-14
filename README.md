@@ -123,13 +123,19 @@ make e2e           # playwright suites (first run: npx playwright install chromi
 ```
 
 After changing `schema/microci-pipeline.schema.json`, run
-`npm run compile-schema` to regenerate the precompiled validator
-(`src/generated/`).
+`npm run compile-schema` to regenerate the precompiled validator and the
+plugin catalog (`src/generated/pipeline-validator.js` and
+`src/generated/plugin-catalog.ts`). The validator is compiled by Ajv into
+plain ESM; the catalog describes every known plugin and its editable fields
+and drives the plugin selector in the structured editor.
 
 Tests live in `test/` and share fixtures in `test/fixtures/`, including the
-repository's real `.microCI.yml` as a real-world fixture. End-to-end tests
-live in `e2e/` (smoke, embedded, artifact, accessibility) and boot the Vite
-dev server automatically.
+repository's real `.microCI.yml` as a real-world fixture. The
+`test/fixtures/microci-real/` suite validates every one of the 121 real
+pipeline files from the upstream microCI repository (`test/` and `new/`
+directories) against the schema and asserts comment-preserving round-trips.
+End-to-end tests live in `e2e/` (smoke, embedded, artifact, accessibility)
+and boot the Vite dev server automatically.
 
 ## License
 

@@ -64,5 +64,6 @@ so the app and the [API v1](./editor-api-v1.md) share an origin:
 
 Edit `schema/microci-pipeline.schema.json`, then run
 `npm run compile-schema` to regenerate `src/generated/pipeline-validator.js`
-(+ `.d.ts`). The committed generated file is the source of truth for builds;
-`test/generated-validator.test.ts` fails if it drifts from the schema.
+(+ `.d.ts`) and `src/generated/plugin-catalog.ts`. The committed generated
+files are the source of truth for builds; `test/generated-validator.test.ts`
+and the plugin-catalog drift test fail if they drift from the schema.

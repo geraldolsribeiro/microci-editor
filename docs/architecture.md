@@ -77,17 +77,23 @@ has a 2 MiB cap and alias resolution a 100 000-resolution cap.
 
 `schema/microci-pipeline.schema.json` (draft 2020-12) is compiled at build
 time by `scripts/compile-schema.mjs` into a self-contained ESM validator
-(`src/generated/pipeline-validator.js`). The runtime bundle never executes
-`new Function`, so the artifact is safe under a strict CSP. Regenerate with
-`npm run compile-schema`; a test asserts the committed file is in sync with
-the schema.
+(`src/generated/pipeline-validator.js`). The same script emits
+`src/generated/plugin-catalog.ts`, a typed catalog of every plugin the
+schema knows about with its editable fields (key, label, control kind,
+description); the structured editor renders its plugin selector and
+per-plugin field controls from that catalog, so schema and UI can never
+drift. The runtime bundle never executes `new Function`, so the artifact is
+safe under a strict CSP. Regenerate with `npm run compile-schema`; tests
+assert the committed generated files are in sync with the schema.
 
 ## Testing strategy
 
 - **Vitest** (`test/`): engine round-trip/preservation suites, controller,
   storage, API client/bootstrap, mock API, and RTL suites for UI components
-  (jsdom). Fixtures in `test/fixtures/` include the repo's real
-  `.microCI.yml`.
+  (jsdom), including plugin selection and per-plugin field editing. Fixtures
+  in `test/fixtures/` include the repo's real `.microCI.yml` plus
+  `test/fixtures/microci-real/`, 121 genuine pipeline files copied from the
+  upstream microCI repository and validated against the schema on every run.
 - **Playwright** (`e2e/`): smoke (standalone flows), embedded (API v1 via
   route interception against the framework-free `mock/api-v1.ts`), artifact
   (`file://` boot with zero external requests), accessibility (axe-core).
