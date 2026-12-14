@@ -84,13 +84,32 @@ verification evidence, deviations from the plan, and known limitations.
 Final clean-checkout gate (`npm ci && npm run build && npm run verify:artifact
 && npm run e2e`) — see the plan's Progress log for per-phase results:
 
-- Unit/RTL: 264+ Vitest tests across 25+ files green.
-- E2E (Playwright, Chromium): smoke, embedded (8), artifact (2),
-  accessibility (3) — 19 tests green.
+- Unit/RTL: 261 Vitest tests across 25 files green.
+- E2E (Playwright, Chromium): smoke (7), embedded (8), artifact (2),
+  accessibility (3) — 20 tests green.
 - `make lint` clean; `npm run verify:artifact` passes (single `editor.html`,
   no external references, no workers, no source maps).
 - Artifact boots from `file://` with zero non-`file:`/`data:`/`blob:`
   requests.
+
+## Post-delivery review (hardening)
+
+After Phase G the whole project was reviewed and the following issues were
+found and fixed:
+
+- **Global shortcut leak**: `?` typed inside the CodeMirror editor (a
+  contenteditable host) opened the shortcuts dialog and swallowed the
+  keystroke. `isTypingTarget` now also covers `isContentEditable`, and a
+  smoke test guards the fix.
+- **Broken Pages workflow**: `.github/workflows/pages.yml` still built the
+  deleted Rust project with `trunk`. It now builds the Node artifact,
+  verifies it, and deploys `editor.html` (also as `index.html`) to GitHub
+  Pages; a new `ci.yml` runs typecheck/lint/tests plus build/verify/e2e.
+- **Gate/doc drift**: `make check` did not run ESLint although the README
+  and AGENTS.md said it did; the target now includes `lint`.
+- Shortcuts dialog: documented `Ctrl/Cmd + Y` and made the save description
+  mode-neutral; CSP guidance in `security.md` corrected for the inlined
+  artifact (hashing alternative noted).
 
 ## Deviations from the plan
 

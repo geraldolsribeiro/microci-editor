@@ -43,12 +43,13 @@ below instead.
 When serving or iframing the editor, the microCI server should:
 
 - Set a restrictive CSP on the page that hosts the editor. The artifact is
-  fully compatible with a strict policy — everything is inlined, no
-  `unsafe-inline` for scripts is needed only if the host serves the file
-  with the inline script allowed; the recommended policy is:
+  fully inlined (no external scripts, styles, or fonts), so a practical
+  policy is:
   `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline';
-  font-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'`
-  (or narrower, if the server hashes the inline blocks).
+  font-src data:; img-src 'self' data:; frame-ancestors 'self'`.
+  (`'unsafe-inline'` for scripts/styles is unavoidable because the bundle
+  ships as one HTML file; for stronger isolation the server can instead hash
+  the inline blocks and drop `'unsafe-inline'`.)
 - Set `Content-Security-Policy: frame-ancestors` on the API origin to
   restrict which pages may embed the editor.
 - Issue short-lived, per-session tokens; validate `X-microCI-Token` on every
