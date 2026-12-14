@@ -12,12 +12,13 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run compile-schema && tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "compile-schema": "node scripts/compile-schema.mjs"
   },
   "dependencies": {
     "@codemirror/lang-yaml": "^6.1.4",

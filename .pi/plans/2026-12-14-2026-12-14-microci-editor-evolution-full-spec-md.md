@@ -2,7 +2,7 @@
 title: "MicroCI Editor — Evolution: Full Frontend Spec (standalone + embedded + single-file)"
 status: in_progress
 created: "2026-12-14T17:27:08.796Z"
-updated: "2026-12-14T18:44:19.985Z"
+updated: "2026-12-14T19:12:38.615Z"
 type: feature
 ---
 
@@ -11,8 +11,13 @@ Status: in_progress | Type: feature
 
 ## Progress log
 
-- **Phase C DONE**: 3-pane collapsible layout (pipeline nav | structured editor + diagnostics | YAML source) with toolbar and StatusBar; typed property controls with absent/null/present states (`property-controls.ts`, `PropertyControl.tsx`); `DiagnosticsPanel` with merged, step-clickable diagnostics; selection synced across panes with scroll-into-view; engine `removeKey` + `setOrCreate` operations with tests; RTL test suite (`test/ui/`, jsdom) and updated e2e; 185 unit tests + 5 e2e green; `make check` + `make dist` pass.
-- **Phase D DONE** (`f177072`, `8f7087e`): YAML import via File API (`src/ui/import-file.ts`, 2 MiB cap, .yml/.yaml only) + hidden file input + Ctrl/Cmd+O; New configuration (`NEW_CONFIG_SOURCE`); confirm-on-replace for New/Import/Reload when dirty (`ConfirmDialog`); draft-recovery banner on startup (`DraftBanner`, same-identity offer with Keep/Start fresh); settings dialog (`SettingsDialog` + `src/storage/settings.ts`) to disable draft persistence (gated writes via `gateDraftWrites`) and clear all drafts (`clearAllDrafts`, enumerates `microci-editor:draft:*`); controller `reportError` for import/settings errors; e2e import→edit→undo/redo→download asserting comments preserved; 210 unit tests (19 files) + 6 e2e green; `make check` + `make dist` pass.
+_(see prior entries)_
+
+- **Phase E DONE**:
+  - E1 (commit `7b91e54`→ see git log): `docs/editor-api-v1.md`, `src/api/{contracts,client,bootstrap}.ts` — typed client with `X-microCI-Token`, If-Match, 10s timeout, structured 412/422 decoding; fragment bootstrap with sessionStorage token + URL scrubbing, no silent fallback.
+  - E2: `src/storage/server-storage.ts` (server config ↔ Configuration, draft caching of saves) + controller 412 conflict state and `resolveConflict('reload-server'|'keep-local')`.
+  - E3: App wired for embedded mode (server storage, fatal-error screen with retry, no autosave, disabled New/Open/Import, conflict dialog with compare/download/keep/discard, mode in StatusBar); 6 RTL tests.
+  - E4: `mock/api-v1.ts` framework-free mock (auth, ETag/If-Match, 401/403/404/412/422/428/503, YAML checks, injection hooks) + dev-only Vite middleware (`apply: 'serve'`, verified out of dist) + 8 Playwright e2e via route interception. Suite: 258 unit + 14 e2e green.
 
 ## Phase A — Engine assessment & completion (small, targeted)
 - Audit `stringify()`: unmodified source must return original bytes verbatim

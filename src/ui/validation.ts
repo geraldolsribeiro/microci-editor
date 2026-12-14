@@ -1,16 +1,10 @@
-import Ajv2020 from 'ajv/dist/2020.js';
-import type { ErrorObject, ValidateFunction } from 'ajv';
+import type { ErrorObject } from 'ajv';
 
 import type { PipelineDocument, ValidationIssue } from '../engine/index.js';
 
-import schema from '../../schema/microci-pipeline.schema.json';
-
-let cachedValidator: ValidateFunction | null = null;
-
-function getValidator(): ValidateFunction {
-  cachedValidator ??= new Ajv2020({ allErrors: true }).compile(schema);
-  return cachedValidator;
-}
+// Precompiled standalone validator (no runtime code generation, CSP-safe).
+// Regenerate with `npm run compile-schema` after schema changes.
+import { validate } from '../generated/pipeline-validator.js';
 
 /**
  * Validate a parsed document against the microCI pipeline schema.
@@ -20,7 +14,6 @@ function getValidator(): ValidateFunction {
 export function validatePipeline(document: PipelineDocument): ValidationIssue[] {
   const plain = document.toPlain();
   if (plain === null) return [];
-  const validate = getValidator();
   if (validate(plain)) return [];
   return (validate.errors ?? []).map(toIssue);
 }
