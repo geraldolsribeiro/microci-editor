@@ -8,6 +8,12 @@ export function readFixture(name: string): string {
   return readFileSync(url, 'utf8');
 }
 
+/** Read a real-world file from the repository root (e.g. `.microCI.yml`). */
+export function readRepoFile(name: string): string {
+  const url = new URL(`../${name}`, import.meta.url);
+  return readFileSync(url, 'utf8');
+}
+
 export function parseFixture(name: string): PipelineDocument {
   const result = PipelineDocumentImpl.parse(readFixture(name));
   if (!result.ok) {
