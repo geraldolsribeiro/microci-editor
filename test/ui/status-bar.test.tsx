@@ -27,6 +27,7 @@ function state(overrides: Partial<EditorState> = {}): EditorState {
     revision: undefined,
     savedAt: undefined,
     backup: undefined,
+    conflict: null,
     ...overrides,
   };
 }

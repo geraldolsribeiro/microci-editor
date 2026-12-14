@@ -159,6 +159,20 @@ describe('api client', () => {
     expect((error as ApiError).code).toBe(API_ERROR_CODES.unavailable);
   });
 
+  it('omits If-Match when saving without a known revision (server replies 428)', async () => {
+    const { fetchImpl, calls } = fakeFetch(() =>
+      jsonResponse(428, { error: { code: 'precondition_required', message: 'If-Match required' } }),
+    );
+    const client = createApiClient({ token: 't', fetchImpl });
+
+    const error = await client.saveConfig('a: 1').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).status).toBe(428);
+    const call = calls[0];
+    if (call === undefined) throw new Error('no call');
+    expect((call.init.headers as Headers).get('If-Match')).toBeNull();
+  });
+
   it('validates via POST /validate', async () => {
     const { fetchImpl, calls } = fakeFetch(() =>
       jsonResponse(200, { ok: true, errors: [], warnings: [] }),

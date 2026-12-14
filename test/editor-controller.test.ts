@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { RevisionConflictError } from '../src/api/client.js';
 import {
   EditorController,
   type EditorState,
@@ -279,5 +280,89 @@ describe('EditorController save pipeline', () => {
     resolveRef.fn?.({});
     await first;
     expect(storage.saves).toHaveLength(1);
+  });
+});
+describe('EditorController revision conflicts (412)', () => {
+  function conflictStorage(): FakeStorage {
+    const storage = new FakeStorage();
+    storage.saveImpl = () => {
+      throw new RevisionConflictError({
+        serverRevision: 'server-rev',
+        serverSource: 'steps:\n  - name: from-server\n',
+      });
+    };
+    return storage;
+  }
+
+  it('captures the conflict in state instead of a generic error', async () => {
+    const storage = conflictStorage();
+    const controller = new EditorController(storage);
+    await controller.init();
+    controller.setSource('mine: true');
+
+    await controller.save();
+
+    const s = controller.getState();
+    expect(s.conflict).toEqual({
+      serverRevision: 'server-rev',
+      serverSource: 'steps:\n  - name: from-server\n',
+    });
+    expect(s.actionError).toBeNull();
+    expect(s.dirty).toBe(true);
+  });
+
+  it('reload-server adopts the server source and clears dirty', async () => {
+    const storage = conflictStorage();
+    const controller = new EditorController(storage);
+    await controller.init();
+    controller.setSource('mine: true');
+    await controller.save();
+
+    controller.resolveConflict('reload-server');
+
+    const s = controller.getState();
+    expect(s.conflict).toBeNull();
+    expect(s.source).toBe('steps:\n  - name: from-server\n');
+    expect(s.dirty).toBe(false);
+    expect(s.revision).toBe('server-rev');
+    expect(s.canUndo).toBe(false);
+  });
+
+  it('keep-local acknowledges the server revision but stays dirty', async () => {
+    const storage = conflictStorage();
+    const controller = new EditorController(storage);
+    await controller.init();
+    controller.setSource('mine: true');
+    await controller.save();
+
+    controller.resolveConflict('keep-local');
+
+    const s = controller.getState();
+    expect(s.conflict).toBeNull();
+    expect(s.source).toBe('mine: true');
+    expect(s.dirty).toBe(true);
+    expect(s.revision).toBe('server-rev');
+  });
+
+  it('resolveConflict is a no-op without a pending conflict', () => {
+    const controller = new EditorController(new FakeStorage());
+    expect(() => controller.resolveConflict('keep-local')).not.toThrow();
+    expect(() => controller.resolveConflict('reload-server')).not.toThrow();
+  });
+
+  it('a successful save clears a previously captured conflict', async () => {
+    const storage = conflictStorage();
+    const controller = new EditorController(storage);
+    await controller.init();
+    controller.setSource('mine: true');
+    await controller.save();
+    expect(controller.getState().conflict).not.toBeNull();
+
+    storage.saveImpl = () => Promise.resolve({ revision: 'r-later' });
+    await controller.save();
+
+    const s = controller.getState();
+    expect(s.conflict).toBeNull();
+    expect(s.revision).toBe('r-later');
   });
 });

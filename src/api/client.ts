@@ -78,7 +78,7 @@ export interface ApiClientOptions {
 export interface ApiClient {
   getSession(): Promise<SessionResponse>;
   getConfig(): Promise<ConfigResponse>;
-  saveConfig(source: string, revision: string): Promise<SaveResponse>;
+  saveConfig(source: string, revision?: string): Promise<SaveResponse>;
   validate(source: string): Promise<ValidateResponse>;
 }
 

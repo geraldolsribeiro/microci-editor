@@ -9,10 +9,19 @@
  * anchors, and formatting by construction (spec §2 invariant 3).
  */
 
+import { RevisionConflictError } from '../api/client.js';
 import { PipelineDocumentImpl, type PipelineDocument, type PipelineParseError } from '../engine/index.js';
 import type { Configuration, ConfigurationStorage, SaveResult } from '../storage/configuration.js';
 
 export const DEFAULT_HISTORY_LIMIT = 100;
+
+/** Server state captured when a save was rejected with a 412. */
+export interface ConflictState {
+  /** The server's current revision (what our save would clobber). */
+  serverRevision: string;
+  /** The server's current source, for comparison in the conflict UI. */
+  serverSource: string;
+}
 
 export interface EditorState {
   /** The configuration currently open, or null while loading. */
@@ -41,6 +50,8 @@ export interface EditorState {
   savedAt: string | undefined;
   /** Backup file created by the last successful save. */
   backup: string | undefined;
+  /** Pending revision conflict (412), when the user must resolve one. */
+  conflict: ConflictState | null;
 }
 
 export interface EditorControllerOptions {
@@ -60,6 +71,7 @@ export class EditorController {
   #source = '';
   #lastSavedSource = '';
   #revision: string | undefined;
+  #conflict: ConflictState | null = null;
   #savedAt: string | undefined;
   #backup: string | undefined;
   #loading = true;
@@ -90,6 +102,7 @@ export class EditorController {
     this.clearActionError = this.clearActionError.bind(this);
     this.openConfiguration = this.openConfiguration.bind(this);
     this.reportError = this.reportError.bind(this);
+    this.resolveConflict = this.resolveConflict.bind(this);
   }
 
   subscribe(listener: () => void): () => void {
@@ -121,6 +134,7 @@ export class EditorController {
       revision: this.#revision,
       savedAt: this.#savedAt,
       backup: this.#backup,
+      conflict: this.#conflict,
     };
   }
 
@@ -243,8 +257,17 @@ export class EditorController {
       this.#revision = result.revision ?? this.#revision;
       this.#savedAt = result.savedAt ?? this.#savedAt;
       if (result.backup !== undefined) this.#backup = result.backup;
+      this.#conflict = null;
     } catch (error) {
-      this.#actionError = error instanceof Error ? error.message : String(error);
+      if (error instanceof RevisionConflictError) {
+        // Spec §11: hand the conflict to the UI instead of a generic error.
+        this.#conflict = {
+          serverRevision: error.serverRevision,
+          serverSource: error.serverSource,
+        };
+      } else {
+        this.#actionError = error instanceof Error ? error.message : String(error);
+      }
     } finally {
       this.#saving = false;
       this.#notify();
@@ -255,6 +278,35 @@ export class EditorController {
   /** Surface an action error (e.g. a rejected import) in the status bar. */
   reportError(message: string): void {
     this.#actionError = message;
+    this.#notify();
+  }
+
+  /**
+   * Resolve a pending 412 revision conflict (spec §11):
+   * - `reload-server`: discard local edits and adopt the server version.
+   * - `keep-local`: acknowledge the server revision so the next save
+   *   intentionally overwrites it (the conflict was shown to the user).
+   */
+  resolveConflict(action: 'reload-server' | 'keep-local'): void {
+    const conflict = this.#conflict;
+    if (conflict === null) return;
+    this.#conflict = null;
+    if (action === 'reload-server') {
+      const base = this.#config;
+      this.#adoptConfiguration(
+        {
+          identity: base?.identity ?? '',
+          filename: base?.filename ?? '',
+          ...(base?.path !== undefined ? { path: base.path } : {}),
+          source: conflict.serverSource,
+          revision: conflict.serverRevision,
+          writable: base?.writable ?? true,
+        },
+        conflict.serverSource,
+      );
+      return;
+    }
+    this.#revision = conflict.serverRevision;
     this.#notify();
   }
 
@@ -271,6 +323,7 @@ export class EditorController {
     this.#source = source;
     this.#lastSavedSource = config.source;
     this.#revision = config.revision;
+    this.#conflict = null;
     this.#savedAt = undefined;
     this.#backup = undefined;
     this.#loading = false;
