@@ -1,8 +1,8 @@
 ---
 title: "Plugin-aware schema & structured editing"
-status: draft
+status: done
 created: "2026-12-14T20:23:32.439Z"
-updated: "2026-12-14T20:57:38.719Z"
+updated: "2026-12-14T20:57:59.546Z"
 type: feature
 ---
 
@@ -75,7 +75,5 @@ add a per-step plugin selector (`step.plugin.name`), and plugin-specific field e
   378.3 KiB gzip), `make e2e` (21 passed).
 
 ## Progress log
-- Phase 1 committed: "Validate the pipeline schema against 121 real microCI files".
-- Phase 2 committed: "Generate the plugin catalog from the schema".
-- Phase 3+4 committed: "Wire plugin selection and per-plugin field editing into the UI".
-- Phase 5: docs update commit pending.
+
+- Phase 5 committed: "Document plugin catalog generation and the real-fixture suite" (2197cf6). Plan complete.
