@@ -122,18 +122,6 @@
           "type": "boolean",
           "description": "Run the container in privileged mode."
         },
-        "run": {
-          "type": "string",
-          "description": "Inline shell command for the step (legacy compatibility)."
-        },
-        "sh": {
-          "type": "string",
-          "description": "POSIX shell script for the step (legacy compatibility)."
-        },
-        "bash": {
-          "type": "string",
-          "description": "Bash script for the step (legacy compatibility)."
-        },
         "ssh": {
           "$ref": "#/$defs/ssh"
         },

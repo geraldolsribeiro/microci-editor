@@ -6,6 +6,10 @@ microciVersion: "1"
 steps:
   - # note for build
     name: build
-    run: npm run build
+    plugin:
+      name: bash
+      bash: npm run build
   - name: test # note for test
-    run: npm test
+    plugin:
+      name: bash
+      bash: npm test

@@ -27,7 +27,7 @@ export interface FieldDescriptor {
 }
 
 /** String fields rendered as multiline textareas. */
-const MULTILINE_FIELDS = new Set(['description', 'run', 'sh', 'bash']);
+const MULTILINE_FIELDS = new Set(['description']);
 
 function humanize(key: string): string {
   return key
@@ -81,9 +81,6 @@ export function describeStepFields(fields: readonly SchemaStepField[]): FieldDes
 export const STEP_FIELD_DESCRIPTORS: FieldDescriptor[] = describeStepFields([
   { key: 'name', type: 'string', description: 'Step name shown in logs and the editor.' },
   { key: 'description', type: 'string' },
-  { key: 'run', type: 'string' },
-  { key: 'sh', type: 'string' },
-  { key: 'bash', type: 'string' },
   { key: 'run_as', type: 'string' },
   { key: 'only', type: 'string' },
   { key: 'network', type: 'string' },

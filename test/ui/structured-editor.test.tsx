@@ -11,7 +11,7 @@ extraRoot: 42
 steps:
   - # note for build
     name: build
-    run: make build
+    description: make build
     customFlag: yes-please
 `;
 
@@ -50,7 +50,7 @@ describe('<StructuredEditor />', () => {
       <StructuredEditor document={parse(SOURCE)} selectedStep={0} onApply={vi.fn()} />,
     );
     expect(screen.getByLabelText('Name')).toHaveValue('build');
-    expect(screen.getByLabelText('Run')).toHaveValue('make build');
+    expect(screen.getByLabelText('Description')).toHaveValue('make build');
     expect(screen.getByLabelText(/Step note/)).toHaveValue('note for build');
   });
 

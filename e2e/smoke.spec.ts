@@ -49,7 +49,8 @@ test('selecting a plugin exposes its fields and updates the YAML', async ({ page
 
   await nav(page).getByRole('button', { name: /build/ }).click();
   const pluginSelect = inspector(page).getByLabel('Plugin');
-  await expect(pluginSelect).toHaveValue('');
+  // The default pipeline ships a bash-plugin build step.
+  await expect(pluginSelect).toHaveValue('bash');
 
   await pluginSelect.selectOption('git_publish');
 

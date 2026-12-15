@@ -17,7 +17,7 @@ import { PropertyControl } from '@/ui/PropertyControl.js';
 
 const SOURCE = `steps:
   - name: build
-    run: make build
+    description: make build
     network:
     ssh: ~
 `;
@@ -28,16 +28,15 @@ function parse(source: string): PipelineDocument {
   return result.document;
 }
 
-const runField = STEP_FIELD_DESCRIPTORS.find((f) => f.key === 'run');
-const shField = STEP_FIELD_DESCRIPTORS.find((f) => f.key === 'sh');
-if (runField === undefined || shField === undefined) {
-  throw new Error('run/sh field descriptors missing');
+const descriptionField = STEP_FIELD_DESCRIPTORS.find((f) => f.key === 'description');
+const onlyField = STEP_FIELD_DESCRIPTORS.find((f) => f.key === 'only');
+if (descriptionField === undefined || onlyField === undefined) {
+  throw new Error('description/only field descriptors missing');
 }
 
 describe('property control kinds', () => {
   it('maps schema fields to control kinds', () => {
-    expect(controlKindFor('run', 'string', undefined)).toBe('multiline');
-    expect(controlKindFor('sh', 'string', undefined)).toBe('multiline');
+    expect(controlKindFor('description', 'string', undefined)).toBe('multiline');
     expect(controlKindFor('name', 'string', undefined)).toBe('text');
     expect(controlKindFor('network', 'boolean', undefined)).toBe('boolean');
     expect(controlKindFor('run_as', 'string', ['root', 'user'])).toBe('enum');
@@ -61,21 +60,21 @@ describe('<PropertyControl />', () => {
     const onApply = vi.fn();
     render(
       <PropertyControl
-        field={shField}
+        field={onlyField}
         doc={parse(SOURCE)}
-        path="steps.0.sh"
+        path="steps.0.only"
         onApply={onApply}
       />,
     );
-    const input = screen.getByLabelText('Sh');
+    const input = screen.getByLabelText('Only');
     expect(input).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Set' }));
     expect(onApply).toHaveBeenCalledTimes(1);
     const mutator = onApply.mock.calls[0]?.[0] as (doc: PipelineDocument) => void;
     const doc = parse(SOURCE);
     mutator(doc);
-    expect(doc.getValue('steps.0.sh')).toBe('');
-    expect(doc.has('steps.0.sh')).toBe(true);
+    expect(doc.getValue('steps.0.only')).toBe('');
+    expect(doc.has('steps.0.only')).toBe(true);
   });
 
   it('renders a null value distinctly with an Unset affordance', async () => {
@@ -83,14 +82,14 @@ describe('<PropertyControl />', () => {
     const onApply = vi.fn();
     render(
       <PropertyControl
-        field={runField}
+        field={onlyField}
         doc={parse(SOURCE)}
         path="steps.0.network"
         onApply={onApply}
       />,
     );
     expect(screen.getByText('null')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Remove Run/ }));
+    await user.click(screen.getByRole('button', { name: /Remove Only/ }));
     const mutator = onApply.mock.calls[0]?.[0] as (doc: PipelineDocument) => void;
     const doc = parse(SOURCE);
     mutator(doc);
@@ -102,13 +101,13 @@ describe('<PropertyControl />', () => {
     const onApply = vi.fn();
     render(
       <PropertyControl
-        field={runField}
+        field={descriptionField}
         doc={parse(SOURCE)}
-        path="steps.0.run"
+        path="steps.0.description"
         onApply={onApply}
       />,
     );
-    const input = screen.getByLabelText('Run');
+    const input = screen.getByLabelText('Description');
     await user.clear(input);
     await user.type(input, 'make all');
     await user.tab();
@@ -116,7 +115,7 @@ describe('<PropertyControl />', () => {
     const mutator = onApply.mock.calls[0]?.[0] as (doc: PipelineDocument) => void;
     const doc = parse(SOURCE);
     mutator(doc);
-    expect(doc.getValue('steps.0.run')).toBe('make all');
+    expect(doc.getValue('steps.0.description')).toBe('make all');
   });
 
   it('does not commit when the value is unchanged', async () => {
@@ -124,9 +123,9 @@ describe('<PropertyControl />', () => {
     const onApply = vi.fn();
     render(
       <PropertyControl
-        field={runField}
+        field={descriptionField}
         doc={parse(SOURCE)}
-        path="steps.0.run"
+        path="steps.0.description"
         onApply={onApply}
       />,
     );
@@ -135,11 +134,11 @@ describe('<PropertyControl />', () => {
   });
 
   it('shows non-string values read-only', () => {
-    const doc = parse('steps:\n- name: build\n  run: 42\n');
+    const doc = parse('steps:\n- name: build\n  description: 42\n');
     render(
-      <PropertyControl field={runField} doc={doc} path="steps.0.run" onApply={vi.fn()} />,
+      <PropertyControl field={descriptionField} doc={doc} path="steps.0.description" onApply={vi.fn()} />,
     );
-    const input = screen.getByLabelText('Run');
+    const input = screen.getByLabelText('Description');
     expect(input).toHaveAttribute('readonly');
     expect(input).toHaveValue('42');
   });

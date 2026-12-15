@@ -23,9 +23,13 @@ export const DEFAULT_SOURCE = [
   '  - name: build',
   '    description: |',
   '      Build the artifact.',
-  '    run: cargo build --release',
+  '    plugin:',
+  '      name: bash',
+  '      bash: cargo build --release',
   '  - name: test',
-  '    run: cargo test',
+  '    plugin:',
+  '      name: bash',
+  '      bash: cargo test',
   '',
 ].join('\n');
 
