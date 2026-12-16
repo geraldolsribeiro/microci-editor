@@ -73,7 +73,7 @@ export function PipelineNav({ document: doc, selected, onSelect, onApply }: Pipe
         onClick={() =>
           onApply((d) => {
             d.ensureSteps();
-            d.addStep({ name: 'new-step', run: 'echo TODO' });
+            d.addStep({ name: 'new-step', plugin: { name: 'bash', bash: 'echo TODO' } });
           })
         }
       >

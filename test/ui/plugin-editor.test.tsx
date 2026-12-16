@@ -104,10 +104,10 @@ describe('<StructuredEditor /> plugin selection', () => {
     expect(mutated.stringify()).not.toContain('git_publish');
   });
 
-  it('adds a plugin to a plain run:/sh: step', async () => {
+  it('adds a plugin to a step that has none', async () => {
     const user = userEvent.setup();
     const onApply = vi.fn();
-    const plain = parse(`microciVersion: "1"\nsteps:\n  - name: build\n    run: make build\n`);
+    const plain = parse(`microciVersion: "1"\nsteps:\n  - name: build\n    description: make build\n`);
     render(<StructuredEditor document={plain} selectedStep={0} onApply={onApply} />);
 
     expect(screen.getByLabelText('Plugin')).toHaveValue('');
@@ -115,7 +115,7 @@ describe('<StructuredEditor /> plugin selection', () => {
 
     const mutated = applyMutator(onApply, plain);
     expect(mutated.getValue('steps.0.plugin.name')).toBe('bash');
-    expect(mutated.has('steps.0.run')).toBe(true);
+    expect(mutated.has('steps.0.description')).toBe(true);
   });
 
   it('keeps unknown plugin names selectable and their keys editable', async () => {

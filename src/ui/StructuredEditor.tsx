@@ -172,7 +172,7 @@ export function StructuredEditor({ document: doc, selectedStep, onApply }: Struc
                     ? currentPlugin === ''
                       ? 'Plugin name is missing — pick one above (schema requires it).'
                       : `Unknown plugin "${currentPlugin}": extra keys stay editable below.`
-                    : 'No plugin set — plain run:/sh: steps remain valid.'}
+                    : 'No plugin set — microCI rejects steps without a plugin.'}
               </p>
             </div>
 
