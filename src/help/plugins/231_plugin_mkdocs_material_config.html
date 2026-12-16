@@ -1,0 +1,251 @@
+
+<h1 id="mkdocs_material-config">📚 mkdocs_material config</h1>
+<h2 id="overview">Overview</h2>
+<p>The <strong>microCI</strong> <code>mkdocs_material_config</code> plugin generates a <code>mkdocs.yml</code> configuration file for the MkDocs Material site.
+It is a <strong>config template</strong>, not a step plugin: there is no container step and no plugin-specific YAML in <code>.microCI.yml</code>. Use it when the pipeline needs a <code>mkdocs.yml</code> skeleton before running the <code>mkdocs_material</code> plugin.</p>
+<h2 id="features">Features</h2>
+<ul>
+<li><strong>Site configuration</strong> — <code>site_name</code>, <code>repo_url</code>, <code>repo_name</code>, <code>edit_uri</code>, <code>theme</code>, <code>features</code>, <code>extra</code>.</li>
+<li><strong>Material theme</strong> — <code>material</code> theme with palette toggles, <code>icon</code>, <code>logo</code>, <code>favicon</code>, <code>extra_css</code>, <code>markdown_extensions</code>.</li>
+<li><strong>Plugins</strong> — <code>search</code> (with language) and <code>mermaid2</code>.</li>
+</ul>
+<h2 id="setup-and-configuration">Setup and configuration</h2>
+<p>Generate the skeleton with:</p>
+<div class="highlight"><pre><span></span><code><a href="#__codelineno-0-1" id="__codelineno-0-1" name="__codelineno-0-1"></a>microCI<span class="w"> </span>--new<span class="w"> </span>mkdocs_material_config<span class="w"> </span>&gt;<span class="w"> </span>mkdocs.yml
+</code></pre></div>
+<p>(Note: this template is not a step plugin — the step-level common fields do <strong>not</strong> apply to <code>mkdocs.yml</code> itself. They only apply if the generated site is built by a <code>mkdocs_material</code> step, see the <a >mkdocs_material plugin</a>.)</p>
+<h3 id="specific-configuration-mkdocsyml">Specific configuration (mkdocs.yml)</h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>site_name</code></td>
+<td>Site title.</td>
+</tr>
+<tr>
+<td><code>repo_url</code></td>
+<td>Source repo URL.</td>
+</tr>
+<tr>
+<td><code>repo_name</code></td>
+<td>Source repo name.</td>
+</tr>
+<tr>
+<td><code>edit_uri</code></td>
+<td>Edit path relative to <code>repo_url</code>.</td>
+</tr>
+<tr>
+<td><code>theme.name</code></td>
+<td><code>material</code> (Material for MkDocs).</td>
+</tr>
+<tr>
+<td><code>theme.#language</code></td>
+<td>Language override (optional).</td>
+</tr>
+<tr>
+<td><code>theme.#logo</code> / <code>theme.#favicon</code></td>
+<td>Optional logo/favicon paths.</td>
+</tr>
+<tr>
+<td><code>theme.palette</code></td>
+<td>Light/dark scheme toggles.</td>
+</tr>
+<tr>
+<td><code>theme.icon</code></td>
+<td><code>repo</code> icon (github or gitlab).</td>
+</tr>
+<tr>
+<td><code>features</code></td>
+<td>MkDocs features (e.g. <code>navigation.instant</code>).</td>
+</tr>
+<tr>
+<td><code>extra.homepage</code></td>
+<td>Homepage URL.</td>
+</tr>
+<tr>
+<td><code>extra_css</code></td>
+<td>List of CSS files to load.</td>
+</tr>
+<tr>
+<td><code>markdown_extensions</code></td>
+<td>Optional list: <code>admonition</code>, <code>def_list</code>, <code>attr_list</code>, <code>pymdownx.superfences</code> (mermaid), <code>pymdownx.tasklist</code>, <code>pymdownx.emoji</code>, <code>pymdownx.highlight</code>, <code>pymdownx.inlinehilite</code>, <code>pymdownx.mark</code>, <code>pymdownx.snippets</code>.</td>
+</tr>
+<tr>
+<td><code>plugins</code></td>
+<td><code>search</code> (with <code>lang</code>) and <code>mermaid2</code>.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="example">Example</h2>
+<div class="highlight"><pre><span></span><code><a href="#__codelineno-1-1" id="__codelineno-1-1" name="__codelineno-1-1"></a><span class="nt">site_name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Site name</span>
+<a href="#__codelineno-1-2" id="__codelineno-1-2" name="__codelineno-1-2"></a><span class="nt">repo_url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://github.com/geraldolsribeiro/microCI</span>
+<a href="#__codelineno-1-3" id="__codelineno-1-3" name="__codelineno-1-3"></a><span class="nt">repo_name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">geraldolsribeiro/microCI</span>
+<a href="#__codelineno-1-4" id="__codelineno-1-4" name="__codelineno-1-4"></a><span class="nt">edit_uri</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">edit/master/docs/</span>
+<a href="#__codelineno-1-5" id="__codelineno-1-5" name="__codelineno-1-5"></a><span class="nt">theme</span><span class="p">:</span>
+<a href="#__codelineno-1-6" id="__codelineno-1-6" name="__codelineno-1-6"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">material</span>
+<a href="#__codelineno-1-7" id="__codelineno-1-7" name="__codelineno-1-7"></a><span class="w">  </span><span class="nt">palette</span><span class="p">:</span>
+<a href="#__codelineno-1-8" id="__codelineno-1-8" name="__codelineno-1-8"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">scheme</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">default</span>
+<a href="#__codelineno-1-9" id="__codelineno-1-9" name="__codelineno-1-9"></a><span class="w">      </span><span class="nt">toggle</span><span class="p">:</span>
+<a href="#__codelineno-1-10" id="__codelineno-1-10" name="__codelineno-1-10"></a><span class="w">        </span><span class="nt">icon</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">material/brightness-7</span>
+<a href="#__codelineno-1-11" id="__codelineno-1-11" name="__codelineno-1-11"></a><span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Switch to dark mode</span>
+<a href="#__codelineno-1-12" id="__codelineno-1-12" name="__codelineno-1-12"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">scheme</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">slate</span>
+<a href="#__codelineno-1-13" id="__codelineno-1-13" name="__codelineno-1-13"></a><span class="w">      </span><span class="nt">toggle</span><span class="p">:</span>
+<a href="#__codelineno-1-14" id="__codelineno-1-14" name="__codelineno-1-14"></a><span class="w">        </span><span class="nt">icon</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">material/brightness-4</span>
+<a href="#__codelineno-1-15" id="__codelineno-1-15" name="__codelineno-1-15"></a><span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Switch to light mode</span>
+<a href="#__codelineno-1-16" id="__codelineno-1-16" name="__codelineno-1-16"></a><span class="w">  </span><span class="nt">icon</span><span class="p">:</span>
+<a href="#__codelineno-1-17" id="__codelineno-1-17" name="__codelineno-1-17"></a><span class="w">    </span><span class="nt">repo</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">fontawesome/brands/github</span>
+<a href="#__codelineno-1-18" id="__codelineno-1-18" name="__codelineno-1-18"></a><span class="nt">features</span><span class="p">:</span>
+<a href="#__codelineno-1-19" id="__codelineno-1-19" name="__codelineno-1-19"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">navigation.instant</span>
+<a href="#__codelineno-1-20" id="__codelineno-1-20" name="__codelineno-1-20"></a><span class="nt">extra</span><span class="p">:</span>
+<a href="#__codelineno-1-21" id="__codelineno-1-21" name="__codelineno-1-21"></a><span class="w">  </span><span class="nt">homepage</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">http://url-final-do-projeto/</span>
+<a href="#__codelineno-1-22" id="__codelineno-1-22" name="__codelineno-1-22"></a><span class="nt">markdown_extensions</span><span class="p">:</span>
+<a href="#__codelineno-1-23" id="__codelineno-1-23" name="__codelineno-1-23"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">admonition</span>
+<a href="#__codelineno-1-24" id="__codelineno-1-24" name="__codelineno-1-24"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pymdownx.snippets</span>
+<a href="#__codelineno-1-25" id="__codelineno-1-25" name="__codelineno-1-25"></a><span class="nt">plugins</span><span class="p">:</span>
+<a href="#__codelineno-1-26" id="__codelineno-1-26" name="__codelineno-1-26"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">search</span><span class="p">:</span>
+<a href="#__codelineno-1-27" id="__codelineno-1-27" name="__codelineno-1-27"></a><span class="w">      </span><span class="nt">lang</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pt</span>
+<a href="#__codelineno-1-28" id="__codelineno-1-28" name="__codelineno-1-28"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mermaid2</span>
+</code></pre></div>
+<h2 id="notes">Notes</h2>
+<ul>
+<li><code>pymdownx.snippets</code> enables the common-configuration snippet reused across plugin pages (<code>docs/snippets/common-fields.md</code>).</li>
+<li>The <code>site_name</code> default is <code>Site name</code>; edit to match the project.</li>
+</ul>
+<h3 id="common-configuration">⚙️ Common configuration</h3>
+<p>All microCI steps share the same set of common fields. These are <strong>not plugin-specific</strong>: they apply
+to every plugin and are documented once in the shared snippet so each plugin page stays focused on its own parameters.</p>
+<div align="center">
+<p></p>
+</div>
+<h4 id="structure">Structure</h4>
+<div class="highlight"><pre><span></span><code><a href="#__codelineno-2-1" id="__codelineno-2-1" name="__codelineno-2-1"></a><span class="nn">---</span>
+<a href="#__codelineno-2-2" id="__codelineno-2-2" name="__codelineno-2-2"></a><span class="nt">docker</span><span class="p">:</span><span class="w"> </span><span class="s">"debian:stable-slim"</span><span class="w">    </span><span class="c1"># optional global default image for all steps</span>
+<a href="#__codelineno-2-3" id="__codelineno-2-3" name="__codelineno-2-3"></a><span class="nt">envs</span><span class="p">:</span><span class="w">                           </span><span class="c1"># optional global env vars (map)</span>
+<a href="#__codelineno-2-4" id="__codelineno-2-4" name="__codelineno-2-4"></a><span class="nt">steps</span><span class="p">:</span><span class="w">                          </span><span class="c1"># required; a list of steps</span>
+<a href="#__codelineno-2-5" id="__codelineno-2-5" name="__codelineno-2-5"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Step</span><span class="nv"> </span><span class="s">title"</span><span class="w">          </span><span class="c1"># required; unique-ish human label</span>
+<a href="#__codelineno-2-6" id="__codelineno-2-6" name="__codelineno-2-6"></a><span class="w">    </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="s">"..."</span><span class="w">          </span><span class="c1"># optional</span>
+<a href="#__codelineno-2-7" id="__codelineno-2-7" name="__codelineno-2-7"></a><span class="w">    </span><span class="nt">plugin</span><span class="p">:</span><span class="w">                     </span><span class="c1"># required</span>
+<a href="#__codelineno-2-8" id="__codelineno-2-8" name="__codelineno-2-8"></a><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;plugin&gt;</span><span class="w">            </span><span class="c1"># required; exact plugin id string</span>
+<a href="#__codelineno-2-9" id="__codelineno-2-9" name="__codelineno-2-9"></a><span class="w">      </span><span class="c1"># ... plugin-specific fields (read the plugin page!)</span>
+</code></pre></div>
+<h4 id="step-level-common-fields">Step-level common fields</h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Default</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>string</td>
+<td>— (required)</td>
+<td>shown by <code>microCI -l</code>, used in logs</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td>string</td>
+<td>—</td>
+<td>free text, stored in the observability db</td>
+</tr>
+<tr>
+<td><code>docker</code></td>
+<td>string</td>
+<td>global <code>docker:</code> or <code>debian:stable-slim</code></td>
+<td>image used for the step container</td>
+</tr>
+<tr>
+<td><code>network</code></td>
+<td><code>none</code> | <code>bridge</code> | <code>host</code></td>
+<td><code>none</code></td>
+<td><code>bridge</code>/<code>host</code> when the step needs network (fetch, apt, git push)</td>
+</tr>
+<tr>
+<td><code>run_as</code></td>
+<td><code>root</code> | <code>user</code></td>
+<td><code>user</code> in templates</td>
+<td>user id inside the container</td>
+</tr>
+<tr>
+<td><code>uid</code> / <code>gid</code></td>
+<td>string</td>
+<td>host <code>$(id -u)</code> / <code>$(id -g)</code></td>
+<td>custom ownership for outputs</td>
+</tr>
+<tr>
+<td><code>envs</code></td>
+<td>map</td>
+<td>—</td>
+<td>values may reference <code>${VAR}</code> from <code>.env</code>, <code>.env.yml</code> or <code>$HOME/.microCI.env</code></td>
+</tr>
+<tr>
+<td><code>volumes</code></td>
+<td>list of <code>{source, destination, mode}</code></td>
+<td>—</td>
+<td><code>mode: rw</code> (or ro); host paths mounted in the container</td>
+</tr>
+<tr>
+<td><code>devices</code></td>
+<td>list of strings</td>
+<td>—</td>
+<td>e.g. <code>"/dev/dri/"</code>; passed to docker</td>
+</tr>
+<tr>
+<td><code>privileged</code></td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>needed for picotool USB access</td>
+</tr>
+<tr>
+<td><code>ssh</code></td>
+<td>map <code>{copy_from, copy_to, format}</code></td>
+<td>—</td>
+<td>inject SSH keys; <code>format: "id_ed25519"</code> etc.; with only <code>format</code>, the key is mounted from the default location for git ops</td>
+</tr>
+<tr>
+<td><code>only</code></td>
+<td>string tag</td>
+<td>—</td>
+<td>step runs ONLY via <code>microCI -O &lt;tag&gt;</code>; otherwise skipped in normal runs</td>
+</tr>
+</tbody>
+</table>
+<h4 id="workspace">Workspace</h4>
+<p>The workspace inside the container is <code>/microci_workspace</code> (the repo root is mounted there).
+The generated script is plain Bash: <code>microCI | bash</code>.</p>
+<h4 id="secrets-and-environment-files">Secrets and environment files</h4>
+<p>Secrets (tokens, credentials for minio/jfrog/git) are never hardcoded in <code>.microCI.yml</code>.
+They live in environment files, referenced as <code>"${VAR}"</code>:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Format</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$HOME/.microCI.env</code></td>
+<td><code>VAR=VALUE</code></td>
+</tr>
+<tr>
+<td><code>.env</code> (project root)</td>
+<td><code>VAR=VALUE</code></td>
+</tr>
+<tr>
+<td><code>.env.yml</code> (project root)</td>
+<td><code>VAR: VALUE</code></td>
+</tr>
+</tbody>
+</table>
+<h4 id="unsafe-plugin-exception"><code>unsafe</code> plugin exception</h4>
+<p>The <code>unsafe</code> plugin runs commands directly on the host and <strong>rejects</strong> these step fields:
+<code>docker</code>, <code>network</code>, <code>volumes</code>, <code>run_as</code>, <code>devices</code>, <code>ssh</code>.</p>

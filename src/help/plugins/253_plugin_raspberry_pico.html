@@ -1,0 +1,250 @@
+
+<h1 id="raspberry-pico-plugin">📟 Raspberry Pico plugin</h1>
+<h2 id="overview">Overview</h2>
+<p>The <strong>microCI</strong> <code>raspberry_pico</code> plugin provides a Raspberry Pi Pico build environment for RP2040 and RP2350 devices.
+Use it when your pipeline needs the Pico SDK, CMake, the ARM cross-toolchain, and <code>picotool</code> to build firmware images for <code>pico</code>, <code>pico_w</code>, <code>pico2</code>, or <code>pico2_w</code>.</p>
+<h2 id="features">Features</h2>
+<ul>
+<li><strong>Pico SDK environment</strong> — ships the Raspberry Pi Pico SDK. Use case: compile firmware without installing the SDK on the host.</li>
+<li><strong>Cross-compilation toolchain</strong> — ARM toolchain required for Pico targets. Use case: build <code>.elf</code> and <code>.uf2</code> firmware artifacts.</li>
+<li><strong>CMake-based builds</strong> — standard Pico SDK CMake workflows. Use case: <code>cmake -S . -B build</code>.</li>
+<li><strong>picotool support</strong> — provides <code>picotool</code> for post-build inspection and firmware handling. Use case: inspect generated binaries or prepare images for deployment.</li>
+</ul>
+<h2 id="setup-and-configuration">Setup and configuration</h2>
+<p>Add a pipeline step in <code>.microCI.yml</code> and configure the <code>raspberry_pico</code> plugin under <code>plugin</code>.</p>
+<h3 id="specific-configuration">Specific configuration</h3>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th style="text-align: right;">Type</th>
+<th style="text-align: right;">Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td style="text-align: right;">string</td>
+<td style="text-align: right;">yes</td>
+<td>Must be <code>raspberry_pico</code>.</td>
+</tr>
+<tr>
+<td><code>board</code></td>
+<td style="text-align: right;">string</td>
+<td style="text-align: right;">no</td>
+<td>Target board selector (<code>pico</code>, <code>pico_w</code>, <code>pico2</code>, <code>pico2_w</code>).</td>
+</tr>
+<tr>
+<td><code>bash</code></td>
+<td style="text-align: right;">string</td>
+<td style="text-align: right;">conditional</td>
+<td>Shell script run by the step (<code>/bin/bash</code>). Alternative <code>sh</code>. One of <code>bash</code> or <code>sh</code> must be present.</td>
+</tr>
+<tr>
+<td><code>sh</code></td>
+<td style="text-align: right;">string</td>
+<td style="text-align: right;">conditional</td>
+<td>Shell script run by the step (<code>/bin/sh</code>).</td>
+</tr>
+</tbody>
+</table>
+<h3 id="environment-variables-in-container">Environment variables (in-container)</h3>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Value</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PICO_SDK_PATH</code></td>
+<td><code>/opt/pico-sdk</code></td>
+<td>Location of the Pico SDK.</td>
+</tr>
+<tr>
+<td><code>picotool_DIR</code></td>
+<td><code>/opt/picotool</code></td>
+<td>Location of <code>picotool</code>.</td>
+</tr>
+<tr>
+<td><code>PICO_BOARD</code></td>
+<td>board name</td>
+<td>Set by the parser when <code>board</code> is valid.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="configuration-notes">Configuration notes</h3>
+<ul>
+<li>The board name is validated against <code>pico</code>, <code>pico_w</code>, <code>pico2</code>, <code>pico2_w</code>; an invalid board triggers a debug warning (not an error).</li>
+<li>The default image is <code>intmain/microci_raspberry_pico</code>; network defaults to <code>none</code>, <code>run_as</code> to <code>user</code>.</li>
+<li>The <code>info</code> step requires <code>run_as: root</code>, <code>privileged: true</code> and a <code>volumes</code> mount of <code>/dev/bus/usb</code> — see the template <code>new/raspberry_pico.yml</code>.</li>
+</ul>
+<h2 id="example">Example</h2>
+<div class="highlight"><pre><span></span><code><a href="#__codelineno-0-1" id="__codelineno-0-1" name="__codelineno-0-1"></a><span class="nt">steps</span><span class="p">:</span>
+<a href="#__codelineno-0-2" id="__codelineno-0-2" name="__codelineno-0-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Build</span><span class="nv"> </span><span class="s">Raspberry</span><span class="nv"> </span><span class="s">Pi</span><span class="nv"> </span><span class="s">Pico</span><span class="nv"> </span><span class="s">firmware"</span>
+<a href="#__codelineno-0-3" id="__codelineno-0-3" name="__codelineno-0-3"></a><span class="w">    </span><span class="nt">docker</span><span class="p">:</span><span class="w"> </span><span class="s">"intmain/microci_raspberry_pico:latest"</span>
+<a href="#__codelineno-0-4" id="__codelineno-0-4" name="__codelineno-0-4"></a><span class="w">    </span><span class="nt">plugin</span><span class="p">:</span>
+<a href="#__codelineno-0-5" id="__codelineno-0-5" name="__codelineno-0-5"></a><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">raspberry_pico</span>
+<a href="#__codelineno-0-6" id="__codelineno-0-6" name="__codelineno-0-6"></a><span class="w">      </span><span class="nt">board</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pico2</span><span class="w"> </span><span class="c1"># pico | pico_w | pico2 | pico2_w</span>
+<a href="#__codelineno-0-7" id="__codelineno-0-7" name="__codelineno-0-7"></a><span class="w">      </span><span class="nt">bash</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<a href="#__codelineno-0-8" id="__codelineno-0-8" name="__codelineno-0-8"></a><span class="w">        </span><span class="no">rm -rf build</span>
+<a href="#__codelineno-0-9" id="__codelineno-0-9" name="__codelineno-0-9"></a><span class="w">        </span><span class="no">cmake -S . -B build</span>
+<a href="#__codelineno-0-10" id="__codelineno-0-10" name="__codelineno-0-10"></a><span class="w">        </span><span class="no">cmake --build build</span>
+</code></pre></div>
+<p>Board information (requires USB access):</p>
+<div class="highlight"><pre><span></span><code><a href="#__codelineno-1-1" id="__codelineno-1-1" name="__codelineno-1-1"></a><span class="nt">steps</span><span class="p">:</span>
+<a href="#__codelineno-1-2" id="__codelineno-1-2" name="__codelineno-1-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Pico</span><span class="nv"> </span><span class="s">board</span><span class="nv"> </span><span class="s">Information"</span>
+<a href="#__codelineno-1-3" id="__codelineno-1-3" name="__codelineno-1-3"></a><span class="w">    </span><span class="nt">docker</span><span class="p">:</span><span class="w"> </span><span class="s">"intmain/microci_raspberry_pico:latest"</span>
+<a href="#__codelineno-1-4" id="__codelineno-1-4" name="__codelineno-1-4"></a><span class="w">    </span><span class="nt">only</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">info</span>
+<a href="#__codelineno-1-5" id="__codelineno-1-5" name="__codelineno-1-5"></a><span class="w">    </span><span class="nt">run_as</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">root</span>
+<a href="#__codelineno-1-6" id="__codelineno-1-6" name="__codelineno-1-6"></a><span class="w">    </span><span class="nt">privileged</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<a href="#__codelineno-1-7" id="__codelineno-1-7" name="__codelineno-1-7"></a><span class="w">    </span><span class="nt">volumes</span><span class="p">:</span>
+<a href="#__codelineno-1-8" id="__codelineno-1-8" name="__codelineno-1-8"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">source</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/dev/bus/usb</span>
+<a href="#__codelineno-1-9" id="__codelineno-1-9" name="__codelineno-1-9"></a><span class="w">        </span><span class="nt">destination</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/dev/bus/usb</span>
+<a href="#__codelineno-1-10" id="__codelineno-1-10" name="__codelineno-1-10"></a><span class="w">        </span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">rw</span>
+<a href="#__codelineno-1-11" id="__codelineno-1-11" name="__codelineno-1-11"></a><span class="w">    </span><span class="nt">plugin</span><span class="p">:</span>
+<a href="#__codelineno-1-12" id="__codelineno-1-12" name="__codelineno-1-12"></a><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">raspberry_pico</span>
+<a href="#__codelineno-1-13" id="__codelineno-1-13" name="__codelineno-1-13"></a><span class="w">      </span><span class="nt">bash</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<a href="#__codelineno-1-14" id="__codelineno-1-14" name="__codelineno-1-14"></a><span class="w">        </span><span class="no">/opt/picotool/picotool info &gt; info.txt</span>
+</code></pre></div>
+<h2 id="notes">Notes</h2>
+<ul>
+<li>The image is intended for Raspberry Pi Pico family firmware projects based on RP2040 and RP2350 (<code>pico</code>, <code>pico_w</code>, <code>pico2</code>, <code>pico2_w</code>).</li>
+<li>The same documentation is mirrored in <code>dockerfiles/raspberry_pico/README.md</code> for image-specific usage.</li>
+</ul>
+<h3 id="common-configuration">⚙️ Common configuration</h3>
+<p>All microCI steps share the same set of common fields. These are <strong>not plugin-specific</strong>: they apply
+to every plugin and are documented once in the shared snippet so each plugin page stays focused on its own parameters.</p>
+<div align="center">
+<p></p>
+</div>
+<h4 id="structure">Structure</h4>
+<div class="highlight"><pre><span></span><code><a href="#__codelineno-2-1" id="__codelineno-2-1" name="__codelineno-2-1"></a><span class="nn">---</span>
+<a href="#__codelineno-2-2" id="__codelineno-2-2" name="__codelineno-2-2"></a><span class="nt">docker</span><span class="p">:</span><span class="w"> </span><span class="s">"debian:stable-slim"</span><span class="w">    </span><span class="c1"># optional global default image for all steps</span>
+<a href="#__codelineno-2-3" id="__codelineno-2-3" name="__codelineno-2-3"></a><span class="nt">envs</span><span class="p">:</span><span class="w">                           </span><span class="c1"># optional global env vars (map)</span>
+<a href="#__codelineno-2-4" id="__codelineno-2-4" name="__codelineno-2-4"></a><span class="nt">steps</span><span class="p">:</span><span class="w">                          </span><span class="c1"># required; a list of steps</span>
+<a href="#__codelineno-2-5" id="__codelineno-2-5" name="__codelineno-2-5"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Step</span><span class="nv"> </span><span class="s">title"</span><span class="w">          </span><span class="c1"># required; unique-ish human label</span>
+<a href="#__codelineno-2-6" id="__codelineno-2-6" name="__codelineno-2-6"></a><span class="w">    </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="s">"..."</span><span class="w">          </span><span class="c1"># optional</span>
+<a href="#__codelineno-2-7" id="__codelineno-2-7" name="__codelineno-2-7"></a><span class="w">    </span><span class="nt">plugin</span><span class="p">:</span><span class="w">                     </span><span class="c1"># required</span>
+<a href="#__codelineno-2-8" id="__codelineno-2-8" name="__codelineno-2-8"></a><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;plugin&gt;</span><span class="w">            </span><span class="c1"># required; exact plugin id string</span>
+<a href="#__codelineno-2-9" id="__codelineno-2-9" name="__codelineno-2-9"></a><span class="w">      </span><span class="c1"># ... plugin-specific fields (read the plugin page!)</span>
+</code></pre></div>
+<h4 id="step-level-common-fields">Step-level common fields</h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Default</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>string</td>
+<td>— (required)</td>
+<td>shown by <code>microCI -l</code>, used in logs</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td>string</td>
+<td>—</td>
+<td>free text, stored in the observability db</td>
+</tr>
+<tr>
+<td><code>docker</code></td>
+<td>string</td>
+<td>global <code>docker:</code> or <code>debian:stable-slim</code></td>
+<td>image used for the step container</td>
+</tr>
+<tr>
+<td><code>network</code></td>
+<td><code>none</code> | <code>bridge</code> | <code>host</code></td>
+<td><code>none</code></td>
+<td><code>bridge</code>/<code>host</code> when the step needs network (fetch, apt, git push)</td>
+</tr>
+<tr>
+<td><code>run_as</code></td>
+<td><code>root</code> | <code>user</code></td>
+<td><code>user</code> in templates</td>
+<td>user id inside the container</td>
+</tr>
+<tr>
+<td><code>uid</code> / <code>gid</code></td>
+<td>string</td>
+<td>host <code>$(id -u)</code> / <code>$(id -g)</code></td>
+<td>custom ownership for outputs</td>
+</tr>
+<tr>
+<td><code>envs</code></td>
+<td>map</td>
+<td>—</td>
+<td>values may reference <code>${VAR}</code> from <code>.env</code>, <code>.env.yml</code> or <code>$HOME/.microCI.env</code></td>
+</tr>
+<tr>
+<td><code>volumes</code></td>
+<td>list of <code>{source, destination, mode}</code></td>
+<td>—</td>
+<td><code>mode: rw</code> (or ro); host paths mounted in the container</td>
+</tr>
+<tr>
+<td><code>devices</code></td>
+<td>list of strings</td>
+<td>—</td>
+<td>e.g. <code>"/dev/dri/"</code>; passed to docker</td>
+</tr>
+<tr>
+<td><code>privileged</code></td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>needed for picotool USB access</td>
+</tr>
+<tr>
+<td><code>ssh</code></td>
+<td>map <code>{copy_from, copy_to, format}</code></td>
+<td>—</td>
+<td>inject SSH keys; <code>format: "id_ed25519"</code> etc.; with only <code>format</code>, the key is mounted from the default location for git ops</td>
+</tr>
+<tr>
+<td><code>only</code></td>
+<td>string tag</td>
+<td>—</td>
+<td>step runs ONLY via <code>microCI -O &lt;tag&gt;</code>; otherwise skipped in normal runs</td>
+</tr>
+</tbody>
+</table>
+<h4 id="workspace">Workspace</h4>
+<p>The workspace inside the container is <code>/microci_workspace</code> (the repo root is mounted there).
+The generated script is plain Bash: <code>microCI | bash</code>.</p>
+<h4 id="secrets-and-environment-files">Secrets and environment files</h4>
+<p>Secrets (tokens, credentials for minio/jfrog/git) are never hardcoded in <code>.microCI.yml</code>.
+They live in environment files, referenced as <code>"${VAR}"</code>:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Format</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$HOME/.microCI.env</code></td>
+<td><code>VAR=VALUE</code></td>
+</tr>
+<tr>
+<td><code>.env</code> (project root)</td>
+<td><code>VAR=VALUE</code></td>
+</tr>
+<tr>
+<td><code>.env.yml</code> (project root)</td>
+<td><code>VAR: VALUE</code></td>
+</tr>
+</tbody>
+</table>
+<h4 id="unsafe-plugin-exception"><code>unsafe</code> plugin exception</h4>
+<p>The <code>unsafe</code> plugin runs commands directly on the host and <strong>rejects</strong> these step fields:
+<code>docker</code>, <code>network</code>, <code>volumes</code>, <code>run_as</code>, <code>devices</code>, <code>ssh</code>.</p>

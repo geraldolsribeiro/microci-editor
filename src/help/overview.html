@@ -1,0 +1,30 @@
+<h1 id="overview">Editing your pipeline</h1>
+<p>This editor keeps your pipeline file <strong>exactly as you wrote it</strong>: comments,
+anchors, aliases, scalar styles, key order, and fields the schema does not know
+about are all preserved when you edit and export. That makes hand-editing the
+YAML safe.</p>
+<h2 id="panes">The three panes</h2>
+<ul>
+<li><strong>Pipeline navigation</strong> (left): lists the steps. Selecting a step scrolls
+and highlights it in the YAML pane.</li>
+<li><strong>Guide</strong> (middle, this pane): shows the documentation of the plugin used
+by the selected step, or this overview when nothing is selected.</li>
+<li><strong>YAML source</strong> (right): the pipeline file itself. All edits happen here.</li>
+</ul>
+<h2 id="steps">Editing steps by hand</h2>
+<p>Steps live in the top-level <code>steps</code> sequence. Every step needs a
+<code>name</code>; the tool it runs goes under <code>plugin</code>:</p>
+<pre><code class="language-yaml">steps:
+  - name: build
+    description: make build
+    plugin:
+      name: bash
+      bash: make build
+</code></pre>
+<p>Note: microCI 0.16.0 removed step-level <code>run:</code>, <code>sh:</code> and
+<code>bash:</code> keys. A step without a <code>plugin</code> is rejected by the engine,
+so always configure the plugin explicitly.</p>
+<h2 id="safe-keys">Unknown keys are kept</h2>
+<p>The schema is permissive: keys the editor does not recognise are allowed and
+stay in the file untouched, so newer microCI fields never get stripped by an
+older editor.</p>
