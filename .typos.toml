@@ -2,3 +2,9 @@
 # install:  cargo install typos-cli
 # run:      typos
 
+# test/fixtures/microci-real/ holds verbatim copies of upstream microCI
+# pipelines (see the folder README); they must not be hand-edited, so they
+# are excluded from the spell check.
+[files]
+extend-exclude = ["test/fixtures/microci-real/**"]
+
