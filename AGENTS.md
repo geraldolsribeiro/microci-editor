@@ -87,13 +87,12 @@ src/
   ui/            # React + shadcn/ui application
   components/ui/ # shadcn/ui primitives
 mock/            # dev-only API v1 mock (Vite middleware, apply: 'serve')
-scripts/         # compile-schema, package-artifact, verify-artifact
+scripts/         # compile-schema, import-plugin-docs, package-artifact, verify-artifact
 schema/          # JSON Schema for microCI pipelines
 test/            # Vitest unit/RTL suites + fixtures/
 e2e/             # Playwright: smoke, embedded, artifact, accessibility
 index.html       # Vite entry
-.microCI.yml     # sample workflow (kept from the Rust era, still valid)
-microCI.yml.sample
+.microCI.yml     # real workflow, used as an engine-test fixture
 ```
 
 Layering rule: the **engine** (YAML editing core) must remain free of React,
@@ -162,5 +161,5 @@ Do not start new work while tests are failing; every change must keep
   `only`, `run_as`, `network`, `docker`, plus `plugin` blocks.
 - Legacy editor behaviors worth keeping: strip empty `description` keys on
   save; keep non-empty `description` adjacent to `name`.
-- `.microCI.yml` and `microCI.yml.sample` in the repo root are valid,
-  real-world fixtures — use them in engine tests.
+- `.microCI.yml` in the repo root is a valid, real-world fixture — use it
+  in engine tests.
