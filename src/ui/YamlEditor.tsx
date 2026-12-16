@@ -1,8 +1,45 @@
 import { useEffect, useRef } from 'react';
 import { yaml } from '@codemirror/lang-yaml';
-import { EditorState, type Extension } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { EditorState, StateEffect, StateField, type Extension } from '@codemirror/state';
+import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import { basicSetup } from 'codemirror';
+import { findStepOffset } from './step-positions.js';
+
+/** Carries the requested reveal-step index into the highlight field. */
+const revealStepEffect = StateEffect.define<number | null>();
+
+/**
+ * Decorations marking the step revealed by the navigation pane: a subtle
+ * background on the step's header line plus an emphasis mark on its `name`
+ * key and value, so the step is easy to locate after scrolling.
+ */
+function stepTargetDecorations(state: EditorState, stepIndex: number): DecorationSet {
+  const offset = findStepOffset(state.doc.toString(), stepIndex);
+  if (offset === null) return Decoration.none;
+  const line = state.doc.lineAt(offset);
+  const decorations = [Decoration.line({ class: 'cm-step-target' }).range(line.from)];
+  const nameMatch = /\bname\s*:/.exec(line.text);
+  if (nameMatch !== null && nameMatch.index !== undefined) {
+    decorations.push(
+      Decoration.mark({ class: 'cm-step-name' }).range(line.from + nameMatch.index, line.to),
+    );
+  }
+  return Decoration.set(decorations, true);
+}
+
+const revealHighlightField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update: (set, tr) => {
+    set = set.map(tr.changes);
+    for (const effect of tr.effects) {
+      if (!effect.is(revealStepEffect)) continue;
+      const index = effect.value;
+      set = index === null ? Decoration.none : stepTargetDecorations(tr.state, index);
+    }
+    return set;
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
 
 interface YamlEditorProps {
   value: string;
@@ -51,6 +88,7 @@ export function YamlEditor({ value, onValueChange, ariaLabel = 'YAML source', re
           onValueChangeRef.current(update.state.doc.toString());
         }
       }),
+      revealHighlightField,
     ];
 
     const view = new EditorView({
@@ -76,16 +114,23 @@ export function YamlEditor({ value, onValueChange, ariaLabel = 'YAML source', re
     });
   }, [value]);
 
-  // Scroll the requested step into view when the selection changes
-  // (scroll alignment with the pipeline navigation pane).
+  // When the selection changes, highlight the step and position it as the
+  // second visible line (one line of context above it). `findStepOffset`
+  // only counts the dashes at the `steps` sequence items' indentation, so
+  // nested lists inside a step never shift the count.
   useEffect(() => {
     const view = viewRef.current;
-    if (view === null || revealStep === null || revealStep === undefined) return;
-    const target = findStepLine(view, revealStep);
-    if (target === null) return;
-    view.dispatch({
-      effects: EditorView.scrollIntoView(target, { y: 'nearest', yMargin: 48 }),
-    });
+    if (view === null) return;
+    const index = revealStep ?? null;
+    view.dispatch({ effects: revealStepEffect.of(index) });
+    if (index === null) return;
+    const offset = findStepOffset(view.state.doc.toString(), index);
+    if (offset === null) return;
+    const line = view.state.doc.lineAt(offset);
+    const block = view.lineBlockAt(line.from);
+    const scroller = view.scrollDOM;
+    const maxScrollTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    scroller.scrollTop = Math.min(Math.max(0, block.top - block.height), maxScrollTop);
   }, [revealStep]);
 
   return (
@@ -96,31 +141,4 @@ export function YamlEditor({ value, onValueChange, ariaLabel = 'YAML source', re
       aria-label={ariaLabel}
     />
   );
-}
-
-/**
- * Heuristic: locate the `steps:` key, then find the first sequence dash of
- * the requested item. Returns the position to scroll to, or null when the
- * step cannot be found.
- */
-function findStepLine(view: EditorView, stepIndex: number): number | null {
-  const doc = view.state.doc;
-  let inSteps = false;
-  let seen = 0;
-  for (let i = 1; i <= doc.lines; i++) {
-    const line = doc.line(i);
-    const text = line.text;
-    if (!inSteps) {
-      if (/^steps\s*:/.test(text)) inSteps = true;
-      continue;
-    }
-    if (/^\s*-/.test(text)) {
-      if (seen === stepIndex) return line.from;
-      seen++;
-    } else if (/^\S/.test(text) && text !== '') {
-      // Dedented out of the steps block.
-      inSteps = /^steps\s*:/.test(text);
-    }
-  }
-  return null;
 }

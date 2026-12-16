@@ -136,6 +136,57 @@ test('import, edit, undo/redo and download preserve comments', async ({ page }) 
   expect(content).toContain('name: build-renamed');
 });
 
+test('selecting a step scrolls the YAML source pane to it', async ({ page }) => {
+  await page.goto('/');
+  await page
+    .locator('input[aria-label="Import YAML file"]')
+    .setInputFiles('e2e/fixtures/many-steps.yml');
+
+  const scroller = page.locator('.cm-scroller');
+  await expect(scroller).toBeVisible();
+
+  // The 40-step fixture (one step carries a nested list) overflows the pane.
+  const before = await scroller.evaluate((el) => ({
+    scrollTop: el.scrollTop,
+    overflow: el.scrollHeight - el.clientHeight,
+  }));
+  expect(before.overflow).toBeGreaterThan(0);
+
+  await nav(page).getByRole('button', { name: /step-40/ }).click();
+  await expect
+    .poll(async () =>
+      scroller.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop),
+    )
+    .toBeLessThan(120);
+
+  // The revealed step carries the highlight decoration.
+  await expect(page.locator('.cm-step-target')).toHaveCount(1);
+  await expect(page.locator('.cm-step-name')).toContainText('step-40');
+
+  // Selecting an earlier step scrolls back up.
+  await nav(page).getByRole('button', { name: /step-05/ }).click();
+  await expect
+    .poll(async () => scroller.evaluate((el) => el.scrollTop))
+    .toBeLessThan(before.overflow / 2);
+
+  // A mid-document step becomes the second visible line: exactly one line of
+  // context above it (the step near the document edges gets clamped).
+  await nav(page).getByRole('button', { name: /step-20/ }).click();
+  const placement = await page.evaluate(() => {
+    const scroller = document.querySelector('.cm-scroller') as HTMLElement | null;
+    const target = scroller?.querySelector('.cm-step-target') as HTMLElement | null | undefined;
+    if (!scroller || !target) return null;
+    const viewportTop = scroller.getBoundingClientRect().top;
+    return {
+      scrollTop: scroller.scrollTop,
+      offset: target.getBoundingClientRect().top - viewportTop,
+    };
+  });
+  expect(placement).not.toBeNull();
+  expect(placement!.offset).toBeGreaterThan(0);
+  expect(placement!.offset).toBeLessThan(40);
+});
+
 test('typing ? in the YAML editor inserts it instead of opening shortcuts', async ({ page }) => {
   await page.goto('/');
 

@@ -128,3 +128,16 @@
     @apply font-sans;
     }
 }
+/* Reveal highlight: marks the step selected in the navigation pane inside
+   the YAML source editor (see YamlEditor.tsx). Uses the theme's primary
+   token so it adapts to light/dark mode automatically. */
+.cm-step-target {
+  background-color: color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+.cm-step-name {
+  font-weight: 650;
+  text-decoration-line: underline;
+  text-decoration-color: color-mix(in srgb, var(--primary) 55%, transparent);
+  text-underline-offset: 3px;
+}
