@@ -1,27 +1,46 @@
-// Imports per-plugin documentation from the upstream microCI mkdocs build.
+// Imports per-plugin documentation from the upstream microCI documentation
+// site published at https://github.com/geraldolsribeiro/microci.dev — the
+// built mkdocs site, with the site root at the repository root.
 //
-// Usage: node scripts/import-plugin-docs.mjs [path-to-upstream-site]
-//        (default: ../microCI/site relative to this repository)
+// Usage: node scripts/import-plugin-docs.mjs
 //
-// For every site/<slug>/index.html page whose slug matches `NNN_plugin_*`,
+// Environment:
+//   MICROCI_DOCS_REF   branch or tag to import from (default: master)
+//   GITHUB_TOKEN       optional GitHub token; raises the API rate limit.
+//                      Discovery costs one API call; page bodies come from
+//                      raw.githubusercontent.com, which is not API-quota'd.
+//
+// For every plugins/<slug>/index.html page whose slug matches `NNN_plugin_*`,
 // the <article class="md-content__inner md-typeset"> content is extracted,
 // cleaned of upstream-only chrome, and written to
 // src/help/plugins/<slug>.html. A typed lookup module
 // (src/help/plugin-docs.ts) mapping plugin names to fragments is regenerated
-// alongside. Re-run after refreshing the upstream site checkout.
+// alongside. Re-run after the upstream docs site is rebuilt and published.
 
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const siteDir = path.resolve(
-  repoRoot,
-  process.argv[2] ?? path.join('..', 'microCI', 'site'),
-)
 const outDir = path.join(repoRoot, 'src', 'help', 'plugins')
 
+const REPO = 'geraldolsribeiro/microci.dev'
+const REF = process.env.MICROCI_DOCS_REF ?? 'master'
+const PLUGIN_PAGE = /^plugins\/(\d+_plugin_[^/]+)\/index\.html$/
+
 const ARTICLE_OPEN = '<article class="md-content__inner md-typeset">'
+
+async function fetchUrl(url, asJson = false) {
+  const headers = { 'User-Agent': 'microci-editor-plugin-docs-import' }
+  if (process.env.GITHUB_TOKEN) {
+    headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`
+  }
+  const response = await fetch(url, { headers })
+  if (!response.ok) {
+    throw new Error(`GET ${url} failed: ${response.status} ${response.statusText}`)
+  }
+  return asJson ? response.json() : response.text()
+}
 
 function extractArticle(html, slug) {
   const start = html.indexOf(ARTICLE_OPEN)
@@ -50,35 +69,36 @@ function pluginNameFromSlug(slug) {
   return slug.replace(/^\d+_plugin_/, '')
 }
 
-async function main() {
-  let entries
-  try {
-    entries = await readdir(siteDir, { withFileTypes: true })
-  } catch {
-    console.error(
-      `error: upstream mkdocs site not found at ${siteDir}\n` +
-        '       pass the site directory as the first argument.',
-    )
-    process.exit(1)
+async function discoverPluginPages() {
+  const tree = await fetchUrl(
+    `https://api.github.com/repos/${REPO}/git/trees/${encodeURIComponent(REF)}?recursive=1`,
+    true,
+  )
+  if (tree.truncated) {
+    throw new Error('GitHub trees response was truncated; refusing to import a partial site')
   }
+  return tree.tree
+    .filter((entry) => entry.type === 'blob' && PLUGIN_PAGE.test(entry.path))
+    .map((entry) => ({ slug: PLUGIN_PAGE.exec(entry.path)[1], filePath: entry.path }))
+    .sort((a, b) => a.slug.localeCompare(b.slug))
+}
 
-  const slugs = entries
-    .filter(
-      (entry) => entry.isDirectory() && /^\d+_plugin_/.test(entry.name),
+async function main() {
+  const pages = await discoverPluginPages()
+  if (pages.length === 0) {
+    console.error(
+      `error: no plugin pages (plugins/NNN_plugin_*/index.html) found in ${REPO}@${REF}`,
     )
-    .map((entry) => entry.name)
-    .sort()
-
-  if (slugs.length === 0) {
-    console.error(`error: no plugin pages found under ${siteDir}`)
     process.exit(1)
   }
 
   await mkdir(outDir, { recursive: true })
 
   const pairs = []
-  for (const slug of slugs) {
-    const html = await readFile(path.join(siteDir, slug, 'index.html'), 'utf8')
+  for (const { slug, filePath } of pages) {
+    const html = await fetchUrl(
+      `https://raw.githubusercontent.com/${REPO}/${encodeURIComponent(REF)}/${filePath}`,
+    )
     const fragment = cleanContent(extractArticle(html, slug))
     const name = pluginNameFromSlug(slug)
     pairs.push({ name, slug })
@@ -118,7 +138,7 @@ export function getPluginHelp(pluginName: string): string | null {
 `
 
   await writeFile(path.join(repoRoot, 'src', 'help', 'plugin-docs.ts'), moduleSource, 'utf8')
-  console.log(`\nImported ${slugs.length} plugin pages into ${outDir}`)
+  console.log(`\nImported ${pages.length} plugin pages from ${REPO}@${REF} into ${outDir}`)
 }
 
 await main()

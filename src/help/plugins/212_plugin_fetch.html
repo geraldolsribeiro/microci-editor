@@ -18,84 +18,58 @@ Use it when a pipeline needs assets that live outside the repository (build depe
 <table>
 <thead>
 <tr>
-<th>Parameter</th>
-<th style="text-align: right;">Type</th>
-<th style="text-align: right;">Required</th>
+<th>Field</th>
 <th>Description</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>name</code></td>
-<td style="text-align: right;">string</td>
-<td style="text-align: right;">yes</td>
-<td>Must be <code>fetch</code>.</td>
+<td>string, required. Must be <code>fetch</code>.</td>
 </tr>
 <tr>
 <td><code>target</code></td>
-<td style="text-align: right;">string</td>
-<td style="text-align: right;">no</td>
-<td>Default destination directory for fetched files (default <code>external/include</code>); overridable per item.</td>
+<td>string, optional. Default destination directory for fetched files (default <code>external/include</code>); overridable per item.</td>
 </tr>
 <tr>
 <td><code>items</code></td>
-<td style="text-align: right;">array</td>
-<td style="text-align: right;">yes</td>
-<td>List of files or archives to fetch. Each item requires one of <code>git_archive</code>, <code>url</code> or <code>github</code>.</td>
+<td>array, required. List of files or archives to fetch. Each item requires one of <code>git_archive</code>, <code>url</code> or <code>github</code>.</td>
 </tr>
 <tr>
 <td><code>items[].git_archive</code></td>
-<td style="text-align: right;">string</td>
-<td style="text-align: right;">conditional</td>
-<td>Git repository URL to archive and extract.</td>
+<td>string, conditional. Git repository URL to archive and extract.</td>
 </tr>
 <tr>
 <td><code>items[].url</code></td>
-<td style="text-align: right;">string</td>
-<td style="text-align: right;">conditional</td>
-<td>Direct URL to a single file.</td>
+<td>string, conditional. Direct URL to a single file.</td>
 </tr>
 <tr>
 <td><code>items[].github</code></td>
-<td style="text-align: right;">string</td>
-<td style="text-align: right;">conditional</td>
-<td>GitHub repository specifier in the form <code>owner/repo ref</code>.</td>
+<td>string, conditional. GitHub repository specifier in the form <code>owner/repo ref</code>.</td>
 </tr>
 <tr>
 <td><code>items[].target</code></td>
-<td style="text-align: right;">string</td>
-<td style="text-align: right;">no</td>
-<td>Destination directory for the specific item.</td>
+<td>string, optional. Destination directory for the specific item.</td>
 </tr>
 <tr>
 <td><code>items[].tag</code></td>
-<td style="text-align: right;">string</td>
-<td style="text-align: right;">no</td>
-<td>Tag, branch, commit hash, or <code>HEAD</code> for Git archive downloads (default <code>master</code>).</td>
+<td>string, optional. Tag, branch, commit hash, or <code>HEAD</code> for Git archive downloads (default <code>master</code>).</td>
 </tr>
 <tr>
 <td><code>items[].strip-components</code></td>
-<td style="text-align: right;">integer</td>
-<td style="text-align: right;">no</td>
-<td>Removes leading path components from extracted archive entries.</td>
+<td>integer, optional. Removes leading path components from extracted archive entries.</td>
 </tr>
 <tr>
 <td><code>items[].files</code></td>
-<td style="text-align: right;">array</td>
-<td style="text-align: right;">conditional</td>
-<td>List of files or glob patterns to extract from an archive.</td>
+<td>array, conditional. List of files or glob patterns to extract from an archive.</td>
 </tr>
 <tr>
 <td><code>items[].token</code></td>
-<td style="text-align: right;">string</td>
-<td style="text-align: right;">no</td>
-<td>Authentication token for private repositories.</td>
+<td>string, optional. Authentication token for private repositories.</td>
 </tr>
 <tr>
 <td><code>items[].offline</code></td>
-<td style="text-align: right;">string</td>
-<td style="text-align: right;">no</td>
-<td>Local archive used as fallback when network access is unavailable.</td>
+<td>string, optional. Local archive used as fallback when network access is unavailable.</td>
 </tr>
 </tbody>
 </table>
@@ -111,22 +85,26 @@ Use it when a pipeline needs assets that live outside the repository (build depe
 <div class="highlight"><pre><span></span><code><a href="#__codelineno-0-1" id="__codelineno-0-1" name="__codelineno-0-1"></a><span class="nt">steps</span><span class="p">:</span>
 <a href="#__codelineno-0-2" id="__codelineno-0-2" name="__codelineno-0-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Download</span><span class="nv"> </span><span class="s">external</span><span class="nv"> </span><span class="s">files</span><span class="nv"> </span><span class="s">into</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">project"</span>
 <a href="#__codelineno-0-3" id="__codelineno-0-3" name="__codelineno-0-3"></a><span class="w">    </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="s">"Retrieve</span><span class="nv"> </span><span class="s">build</span><span class="nv"> </span><span class="s">dependencies</span><span class="nv"> </span><span class="s">from</span><span class="nv"> </span><span class="s">external</span><span class="nv"> </span><span class="s">sources."</span>
-<a href="#__codelineno-0-4" id="__codelineno-0-4" name="__codelineno-0-4"></a><span class="w">    </span><span class="nt">ssh</span><span class="p">:</span>
-<a href="#__codelineno-0-5" id="__codelineno-0-5" name="__codelineno-0-5"></a><span class="w">      </span><span class="nt">copy_from</span><span class="p">:</span><span class="w"> </span><span class="s">"${HOME}/.ssh"</span>
-<a href="#__codelineno-0-6" id="__codelineno-0-6" name="__codelineno-0-6"></a><span class="w">      </span><span class="nt">copy_to</span><span class="p">:</span><span class="w"> </span><span class="s">"/home/bitnami/.ssh"</span>
-<a href="#__codelineno-0-7" id="__codelineno-0-7" name="__codelineno-0-7"></a><span class="w">    </span><span class="nt">plugin</span><span class="p">:</span>
-<a href="#__codelineno-0-8" id="__codelineno-0-8" name="__codelineno-0-8"></a><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"fetch"</span>
-<a href="#__codelineno-0-9" id="__codelineno-0-9" name="__codelineno-0-9"></a><span class="w">      </span><span class="nt">target</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">include</span>
-<a href="#__codelineno-0-10" id="__codelineno-0-10" name="__codelineno-0-10"></a><span class="w">      </span><span class="nt">items</span><span class="p">:</span>
-<a href="#__codelineno-0-11" id="__codelineno-0-11" name="__codelineno-0-11"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">git_archive</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://github.com/geraldolsribeiro/microCI.git</span>
-<a href="#__codelineno-0-12" id="__codelineno-0-12" name="__codelineno-0-12"></a><span class="w">          </span><span class="nt">target</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/tmp/</span>
-<a href="#__codelineno-0-13" id="__codelineno-0-13" name="__codelineno-0-13"></a><span class="w">          </span><span class="nt">tag</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">master</span>
-<a href="#__codelineno-0-14" id="__codelineno-0-14" name="__codelineno-0-14"></a><span class="w">          </span><span class="nt">strip-components</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
-<a href="#__codelineno-0-15" id="__codelineno-0-15" name="__codelineno-0-15"></a><span class="w">          </span><span class="nt">files</span><span class="p">:</span>
-<a href="#__codelineno-0-16" id="__codelineno-0-16" name="__codelineno-0-16"></a><span class="w">            </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">test/help.txt</span>
-<a href="#__codelineno-0-17" id="__codelineno-0-17" name="__codelineno-0-17"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://raw.githubusercontent.com/adishavit/argh/master/argh.h</span>
-<a href="#__codelineno-0-18" id="__codelineno-0-18" name="__codelineno-0-18"></a><span class="w">          </span><span class="nt">target</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/tmp/include</span>
-<a href="#__codelineno-0-19" id="__codelineno-0-19" name="__codelineno-0-19"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">github</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">adishavit/argh master</span>
+<a href="#__codelineno-0-4" id="__codelineno-0-4" name="__codelineno-0-4"></a><span class="w">    </span><span class="nt">docker</span><span class="p">:</span><span class="w"> </span><span class="s">"bitnamilegacy/git:latest"</span><span class="w">  </span><span class="c1"># default image for this plugin</span>
+<a href="#__codelineno-0-5" id="__codelineno-0-5" name="__codelineno-0-5"></a><span class="w">    </span><span class="nt">network</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">host</span><span class="w">                       </span><span class="c1"># default network for this plugin</span>
+<a href="#__codelineno-0-6" id="__codelineno-0-6" name="__codelineno-0-6"></a><span class="w">    </span><span class="nt">envs</span><span class="p">:</span>
+<a href="#__codelineno-0-7" id="__codelineno-0-7" name="__codelineno-0-7"></a><span class="w">      </span><span class="nt">DISABLE_WELCOME_MESSAGE</span><span class="p">:</span><span class="w"> </span><span class="s">"true"</span><span class="w">   </span><span class="c1"># default environment variable</span>
+<a href="#__codelineno-0-8" id="__codelineno-0-8" name="__codelineno-0-8"></a><span class="w">    </span><span class="nt">ssh</span><span class="p">:</span>
+<a href="#__codelineno-0-9" id="__codelineno-0-9" name="__codelineno-0-9"></a><span class="w">      </span><span class="nt">copy_from</span><span class="p">:</span><span class="w"> </span><span class="s">"${HOME}/.ssh"</span>
+<a href="#__codelineno-0-10" id="__codelineno-0-10" name="__codelineno-0-10"></a><span class="w">      </span><span class="nt">copy_to</span><span class="p">:</span><span class="w"> </span><span class="s">"/home/bitnami/.ssh"</span>
+<a href="#__codelineno-0-11" id="__codelineno-0-11" name="__codelineno-0-11"></a><span class="w">    </span><span class="nt">plugin</span><span class="p">:</span>
+<a href="#__codelineno-0-12" id="__codelineno-0-12" name="__codelineno-0-12"></a><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"fetch"</span>
+<a href="#__codelineno-0-13" id="__codelineno-0-13" name="__codelineno-0-13"></a><span class="w">      </span><span class="nt">target</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">include</span>
+<a href="#__codelineno-0-14" id="__codelineno-0-14" name="__codelineno-0-14"></a><span class="w">      </span><span class="nt">items</span><span class="p">:</span>
+<a href="#__codelineno-0-15" id="__codelineno-0-15" name="__codelineno-0-15"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">git_archive</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://github.com/geraldolsribeiro/microCI.git</span>
+<a href="#__codelineno-0-16" id="__codelineno-0-16" name="__codelineno-0-16"></a><span class="w">          </span><span class="nt">target</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/tmp/</span>
+<a href="#__codelineno-0-17" id="__codelineno-0-17" name="__codelineno-0-17"></a><span class="w">          </span><span class="nt">tag</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">master</span>
+<a href="#__codelineno-0-18" id="__codelineno-0-18" name="__codelineno-0-18"></a><span class="w">          </span><span class="nt">strip-components</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<a href="#__codelineno-0-19" id="__codelineno-0-19" name="__codelineno-0-19"></a><span class="w">          </span><span class="nt">files</span><span class="p">:</span>
+<a href="#__codelineno-0-20" id="__codelineno-0-20" name="__codelineno-0-20"></a><span class="w">            </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">test/help.txt</span>
+<a href="#__codelineno-0-21" id="__codelineno-0-21" name="__codelineno-0-21"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://raw.githubusercontent.com/adishavit/argh/master/argh.h</span>
+<a href="#__codelineno-0-22" id="__codelineno-0-22" name="__codelineno-0-22"></a><span class="w">          </span><span class="nt">target</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/tmp/include</span>
+<a href="#__codelineno-0-23" id="__codelineno-0-23" name="__codelineno-0-23"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">github</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">adishavit/argh master</span>
 </code></pre></div>
 <h2 id="usage-guidance">Usage guidance</h2>
 <ul>
@@ -141,9 +119,6 @@ Use it when a pipeline needs assets that live outside the repository (build depe
 <h3 id="common-configuration">⚙️ Common configuration</h3>
 <p>All microCI steps share the same set of common fields. These are <strong>not plugin-specific</strong>: they apply
 to every plugin and are documented once in the shared snippet so each plugin page stays focused on its own parameters.</p>
-<div align="center">
-<p></p>
-</div>
 <h4 id="structure">Structure</h4>
 <div class="highlight"><pre><span></span><code><a href="#__codelineno-1-1" id="__codelineno-1-1" name="__codelineno-1-1"></a><span class="nn">---</span>
 <a href="#__codelineno-1-2" id="__codelineno-1-2" name="__codelineno-1-2"></a><span class="nt">docker</span><span class="p">:</span><span class="w"> </span><span class="s">"debian:stable-slim"</span><span class="w">    </span><span class="c1"># optional global default image for all steps</span>
@@ -160,83 +135,57 @@ to every plugin and are documented once in the shared snippet so each plugin pag
 <thead>
 <tr>
 <th>Field</th>
-<th>Type</th>
-<th>Default</th>
-<th>Notes</th>
+<th>Description</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>name</code></td>
-<td>string</td>
-<td>— (required)</td>
-<td>shown by <code>microCI -l</code>, used in logs</td>
+<td>string; required. Shown by <code>microCI -l</code>, used in logs</td>
 </tr>
 <tr>
 <td><code>description</code></td>
-<td>string</td>
-<td>—</td>
-<td>free text, stored in the observability db</td>
+<td>string. Free text, stored in the observability db</td>
 </tr>
 <tr>
 <td><code>docker</code></td>
-<td>string</td>
-<td>global <code>docker:</code> or <code>debian:stable-slim</code></td>
-<td>image used for the step container</td>
+<td>string; default global <code>docker:</code> or <code>debian:stable-slim</code>. Image used for the step container</td>
 </tr>
 <tr>
 <td><code>network</code></td>
-<td><code>none</code> | <code>bridge</code> | <code>host</code></td>
-<td><code>none</code></td>
-<td><code>bridge</code>/<code>host</code> when the step needs network (fetch, apt, git push)</td>
+<td><code>none</code> | <code>bridge</code> | <code>host</code>; default <code>none</code>. <code>bridge</code>/<code>host</code> when the step needs network (fetch, apt, git push)</td>
 </tr>
 <tr>
 <td><code>run_as</code></td>
-<td><code>root</code> | <code>user</code></td>
-<td><code>user</code> in templates</td>
-<td>user id inside the container</td>
+<td><code>root</code> | <code>user</code>; default <code>user</code> in templates. User id inside the container</td>
 </tr>
 <tr>
 <td><code>uid</code> / <code>gid</code></td>
-<td>string</td>
-<td>host <code>$(id -u)</code> / <code>$(id -g)</code></td>
-<td>custom ownership for outputs</td>
+<td>string; default host <code>$(id -u)</code> / <code>$(id -g)</code>. Custom ownership for outputs</td>
 </tr>
 <tr>
 <td><code>envs</code></td>
-<td>map</td>
-<td>—</td>
-<td>values may reference <code>${VAR}</code> from <code>.env</code>, <code>.env.yml</code> or <code>$HOME/.microCI.env</code></td>
+<td>map. Values may reference <code>${VAR}</code> from <code>.env</code>, <code>.env.yml</code> or <code>$HOME/.microCI.env</code></td>
 </tr>
 <tr>
 <td><code>volumes</code></td>
-<td>list of <code>{source, destination, mode}</code></td>
-<td>—</td>
-<td><code>mode: rw</code> (or ro); host paths mounted in the container</td>
+<td>list of <code>{source, destination, mode}</code>. <code>mode: rw</code> (or ro); host paths mounted in the container</td>
 </tr>
 <tr>
 <td><code>devices</code></td>
-<td>list of strings</td>
-<td>—</td>
-<td>e.g. <code>"/dev/dri/"</code>; passed to docker</td>
+<td>list of strings. E.g. <code>"/dev/dri/"</code>; passed to docker</td>
 </tr>
 <tr>
 <td><code>privileged</code></td>
-<td>bool</td>
-<td><code>false</code></td>
-<td>needed for picotool USB access</td>
+<td>bool; default <code>false</code>. Needed for picotool USB access</td>
 </tr>
 <tr>
 <td><code>ssh</code></td>
-<td>map <code>{copy_from, copy_to, format}</code></td>
-<td>—</td>
-<td>inject SSH keys; <code>format: "id_ed25519"</code> etc.; with only <code>format</code>, the key is mounted from the default location for git ops</td>
+<td>map <code>{copy_from, copy_to, format}</code>. Inject SSH keys; <code>format: "id_ed25519"</code> etc.; with only <code>format</code>, the key is mounted from the default location for git ops</td>
 </tr>
 <tr>
 <td><code>only</code></td>
-<td>string tag</td>
-<td>—</td>
-<td>step runs ONLY via <code>microCI -O &lt;tag&gt;</code>; otherwise skipped in normal runs</td>
+<td>string tag. Step runs ONLY via <code>microCI -O &lt;tag&gt;</code>; otherwise skipped in normal runs</td>
 </tr>
 </tbody>
 </table>

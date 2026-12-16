@@ -31,6 +31,8 @@ import docker_build from './plugins/256_plugin_docker_build.html?raw'
 import vhdl_format from './plugins/257_plugin_vhdl-format.html?raw'
 import template from './plugins/258_plugin_template.html?raw'
 import poppler from './plugins/259_plugin_poppler.html?raw'
+import golang from './plugins/260_plugin_golang.html?raw'
+import default_docker_images from './plugins/261_plugin_default_docker_images.html?raw'
 import unsafe from './plugins/299_plugin_unsafe.html?raw'
 
 const PLUGIN_DOCS: Readonly<Record<string, string>> = {
@@ -64,6 +66,8 @@ const PLUGIN_DOCS: Readonly<Record<string, string>> = {
   'vhdl-format': vhdl_format,
   template: template,
   poppler: poppler,
+  golang: golang,
+  default_docker_images: default_docker_images,
   unsafe: unsafe,
 }
 

@@ -84,11 +84,16 @@ with `npm run compile-schema`; tests assert the committed generated file
 is in sync with the schema.
 
 Per-plugin help in the guide pane comes from upstream: `scripts/import-plugin-docs.mjs`
-extracts the plugin pages of the upstream mkdocs build (`site/` in the
-microCI repository) into committed HTML fragments (`src/help/plugins/`),
-strips references that cannot resolve inside the editor, and regenerates
-the `src/help/plugin-docs.ts` lookup. Re-run it after regenerating the
-upstream site.
+fetches the plugin pages from the published documentation site
+(<https://github.com/geraldolsribeiro/microci.dev>, the built mkdocs site;
+pages live at `plugins/NNN_plugin_*/index.html`), extracts their article
+content into committed HTML fragments (`src/help/plugins/`), strips
+references that cannot resolve inside the editor, and regenerates the
+`src/help/plugin-docs.ts` lookup. Re-run it after the upstream docs site is
+rebuilt and published. `MICROCI_DOCS_REF` selects the branch or tag
+(default `master`); discovery uses one GitHub API call and page bodies come
+from raw.githubusercontent.com, so an optional `GITHUB_TOKEN` only matters
+under repeated runs or CI.
 
 ## Testing strategy
 

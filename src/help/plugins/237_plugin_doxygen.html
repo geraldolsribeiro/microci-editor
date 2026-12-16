@@ -14,48 +14,34 @@ Use it when documentation should be produced as part of the same portable pipeli
 <table>
 <thead>
 <tr>
-<th>Parameter</th>
-<th style="text-align: right;">Type</th>
-<th style="text-align: right;">Required</th>
-<th>Description</th>
+<th></th>
+<th></th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>name</code></td>
-<td style="text-align: right;">string</td>
-<td style="text-align: right;">yes</td>
-<td>Must be <code>doxygen</code>.</td>
+<td>string; required. Must be <code>doxygen</code>.</td>
 </tr>
 <tr>
 <td><code>doxyfile</code></td>
-<td style="text-align: right;">string</td>
-<td style="text-align: right;">no</td>
-<td>Doxyfile path (default <code>./Doxyfile</code>).</td>
+<td>string; optional. Doxyfile path (default <code>./Doxyfile</code>).</td>
 </tr>
 <tr>
 <td><code>output_dir</code></td>
-<td style="text-align: right;">string</td>
-<td style="text-align: right;">no</td>
-<td>Output directory (default <code>doxygen</code>).</td>
+<td>string; optional. Output directory (default <code>doxygen</code>).</td>
 </tr>
 <tr>
 <td><code>html.header</code></td>
-<td style="text-align: right;">string</td>
-<td style="text-align: right;">no</td>
-<td>Optional HTML header file.</td>
+<td>string; optional. Optional HTML header file.</td>
 </tr>
 <tr>
 <td><code>html.footer</code></td>
-<td style="text-align: right;">string</td>
-<td style="text-align: right;">no</td>
-<td>Optional HTML footer file.</td>
+<td>string; optional. Optional HTML footer file.</td>
 </tr>
 <tr>
 <td><code>html.stylesheet</code></td>
-<td style="text-align: right;">string</td>
-<td style="text-align: right;">no</td>
-<td>Optional HTML stylesheet file.</td>
+<td>string; optional. Optional HTML stylesheet file.</td>
 </tr>
 </tbody>
 </table>
@@ -69,11 +55,14 @@ Use it when documentation should be produced as part of the same portable pipeli
 <div class="highlight"><pre><span></span><code><a href="#__codelineno-0-1" id="__codelineno-0-1" name="__codelineno-0-1"></a><span class="nt">steps</span><span class="p">:</span>
 <a href="#__codelineno-0-2" id="__codelineno-0-2" name="__codelineno-0-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Build</span><span class="nv"> </span><span class="s">documentation</span><span class="nv"> </span><span class="s">with</span><span class="nv"> </span><span class="s">doxygen"</span>
 <a href="#__codelineno-0-3" id="__codelineno-0-3" name="__codelineno-0-3"></a><span class="w">    </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="s">"Build</span><span class="nv"> </span><span class="s">documentation</span><span class="nv"> </span><span class="s">with</span><span class="nv"> </span><span class="s">doxygen"</span>
-<a href="#__codelineno-0-4" id="__codelineno-0-4" name="__codelineno-0-4"></a><span class="w">    </span><span class="nt">docker</span><span class="p">:</span><span class="w"> </span><span class="s">"intmain/microci_doxygen"</span>
-<a href="#__codelineno-0-5" id="__codelineno-0-5" name="__codelineno-0-5"></a><span class="w">    </span><span class="nt">plugin</span><span class="p">:</span>
-<a href="#__codelineno-0-6" id="__codelineno-0-6" name="__codelineno-0-6"></a><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">doxygen</span>
-<a href="#__codelineno-0-7" id="__codelineno-0-7" name="__codelineno-0-7"></a><span class="w">      </span><span class="nt">doxyfile</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">./Doxyfile</span>
-<a href="#__codelineno-0-8" id="__codelineno-0-8" name="__codelineno-0-8"></a><span class="w">      </span><span class="nt">output_dir</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">doxygen</span>
+<a href="#__codelineno-0-4" id="__codelineno-0-4" name="__codelineno-0-4"></a><span class="w">    </span><span class="nt">docker</span><span class="p">:</span><span class="w"> </span><span class="s">"intmain/microci_doxygen"</span><span class="w">   </span><span class="c1"># default image set by the doxygen template</span>
+<a href="#__codelineno-0-5" id="__codelineno-0-5" name="__codelineno-0-5"></a><span class="w">    </span><span class="nt">network</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">none</span><span class="w">                       </span><span class="c1"># default network for this plugin</span>
+<a href="#__codelineno-0-6" id="__codelineno-0-6" name="__codelineno-0-6"></a><span class="w">    </span><span class="nt">envs</span><span class="p">:</span>
+<a href="#__codelineno-0-7" id="__codelineno-0-7" name="__codelineno-0-7"></a><span class="w">      </span><span class="nt">MY_VAR</span><span class="p">:</span><span class="w"> </span><span class="s">"value"</span><span class="w">                   </span><span class="c1"># example environment variable</span>
+<a href="#__codelineno-0-8" id="__codelineno-0-8" name="__codelineno-0-8"></a><span class="w">    </span><span class="nt">plugin</span><span class="p">:</span>
+<a href="#__codelineno-0-9" id="__codelineno-0-9" name="__codelineno-0-9"></a><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">doxygen</span>
+<a href="#__codelineno-0-10" id="__codelineno-0-10" name="__codelineno-0-10"></a><span class="w">      </span><span class="nt">doxyfile</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">./Doxyfile</span>
+<a href="#__codelineno-0-11" id="__codelineno-0-11" name="__codelineno-0-11"></a><span class="w">      </span><span class="nt">output_dir</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">doxygen</span>
 </code></pre></div>
 <h2 id="notes">Notes</h2>
 <ul>
@@ -82,9 +71,6 @@ Use it when documentation should be produced as part of the same portable pipeli
 <h3 id="common-configuration">⚙️ Common configuration</h3>
 <p>All microCI steps share the same set of common fields. These are <strong>not plugin-specific</strong>: they apply
 to every plugin and are documented once in the shared snippet so each plugin page stays focused on its own parameters.</p>
-<div align="center">
-<p></p>
-</div>
 <h4 id="structure">Structure</h4>
 <div class="highlight"><pre><span></span><code><a href="#__codelineno-1-1" id="__codelineno-1-1" name="__codelineno-1-1"></a><span class="nn">---</span>
 <a href="#__codelineno-1-2" id="__codelineno-1-2" name="__codelineno-1-2"></a><span class="nt">docker</span><span class="p">:</span><span class="w"> </span><span class="s">"debian:stable-slim"</span><span class="w">    </span><span class="c1"># optional global default image for all steps</span>
@@ -101,83 +87,57 @@ to every plugin and are documented once in the shared snippet so each plugin pag
 <thead>
 <tr>
 <th>Field</th>
-<th>Type</th>
-<th>Default</th>
-<th>Notes</th>
+<th>Description</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>name</code></td>
-<td>string</td>
-<td>— (required)</td>
-<td>shown by <code>microCI -l</code>, used in logs</td>
+<td>string; required. Shown by <code>microCI -l</code>, used in logs</td>
 </tr>
 <tr>
 <td><code>description</code></td>
-<td>string</td>
-<td>—</td>
-<td>free text, stored in the observability db</td>
+<td>string. Free text, stored in the observability db</td>
 </tr>
 <tr>
 <td><code>docker</code></td>
-<td>string</td>
-<td>global <code>docker:</code> or <code>debian:stable-slim</code></td>
-<td>image used for the step container</td>
+<td>string; default global <code>docker:</code> or <code>debian:stable-slim</code>. Image used for the step container</td>
 </tr>
 <tr>
 <td><code>network</code></td>
-<td><code>none</code> | <code>bridge</code> | <code>host</code></td>
-<td><code>none</code></td>
-<td><code>bridge</code>/<code>host</code> when the step needs network (fetch, apt, git push)</td>
+<td><code>none</code> | <code>bridge</code> | <code>host</code>; default <code>none</code>. <code>bridge</code>/<code>host</code> when the step needs network (fetch, apt, git push)</td>
 </tr>
 <tr>
 <td><code>run_as</code></td>
-<td><code>root</code> | <code>user</code></td>
-<td><code>user</code> in templates</td>
-<td>user id inside the container</td>
+<td><code>root</code> | <code>user</code>; default <code>user</code> in templates. User id inside the container</td>
 </tr>
 <tr>
 <td><code>uid</code> / <code>gid</code></td>
-<td>string</td>
-<td>host <code>$(id -u)</code> / <code>$(id -g)</code></td>
-<td>custom ownership for outputs</td>
+<td>string; default host <code>$(id -u)</code> / <code>$(id -g)</code>. Custom ownership for outputs</td>
 </tr>
 <tr>
 <td><code>envs</code></td>
-<td>map</td>
-<td>—</td>
-<td>values may reference <code>${VAR}</code> from <code>.env</code>, <code>.env.yml</code> or <code>$HOME/.microCI.env</code></td>
+<td>map. Values may reference <code>${VAR}</code> from <code>.env</code>, <code>.env.yml</code> or <code>$HOME/.microCI.env</code></td>
 </tr>
 <tr>
 <td><code>volumes</code></td>
-<td>list of <code>{source, destination, mode}</code></td>
-<td>—</td>
-<td><code>mode: rw</code> (or ro); host paths mounted in the container</td>
+<td>list of <code>{source, destination, mode}</code>. <code>mode: rw</code> (or ro); host paths mounted in the container</td>
 </tr>
 <tr>
 <td><code>devices</code></td>
-<td>list of strings</td>
-<td>—</td>
-<td>e.g. <code>"/dev/dri/"</code>; passed to docker</td>
+<td>list of strings. E.g. <code>"/dev/dri/"</code>; passed to docker</td>
 </tr>
 <tr>
 <td><code>privileged</code></td>
-<td>bool</td>
-<td><code>false</code></td>
-<td>needed for picotool USB access</td>
+<td>bool; default <code>false</code>. Needed for picotool USB access</td>
 </tr>
 <tr>
 <td><code>ssh</code></td>
-<td>map <code>{copy_from, copy_to, format}</code></td>
-<td>—</td>
-<td>inject SSH keys; <code>format: "id_ed25519"</code> etc.; with only <code>format</code>, the key is mounted from the default location for git ops</td>
+<td>map <code>{copy_from, copy_to, format}</code>. Inject SSH keys; <code>format: "id_ed25519"</code> etc.; with only <code>format</code>, the key is mounted from the default location for git ops</td>
 </tr>
 <tr>
 <td><code>only</code></td>
-<td>string tag</td>
-<td>—</td>
-<td>step runs ONLY via <code>microCI -O &lt;tag&gt;</code>; otherwise skipped in normal runs</td>
+<td>string tag. Step runs ONLY via <code>microCI -O &lt;tag&gt;</code>; otherwise skipped in normal runs</td>
 </tr>
 </tbody>
 </table>
