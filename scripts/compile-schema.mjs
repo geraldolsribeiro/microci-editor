@@ -21,7 +21,6 @@ const schemaPath = join(repoRoot, 'schema', 'microci-pipeline.schema.json');
 const outDir = join(repoRoot, 'src', 'generated');
 const outPath = join(outDir, 'pipeline-validator.js');
 const dtsPath = join(outDir, 'pipeline-validator.d.ts');
-const catalogPath = join(outDir, 'plugin-catalog.ts');
 
 export const HEADER = `// Generated file — do not edit by hand.
 // Regenerate with: npm run compile-schema
@@ -79,166 +78,6 @@ export function generateValidatorCode(schema) {
   return code;
 }
 
-// ---------------------------------------------------------------------------
-// Plugin catalog generation
-//
-// Derives the structured-editing catalog for every known plugin directly from
-// $defs.plugins in the schema, so the schema and the UI can never drift apart.
-// ---------------------------------------------------------------------------
-
-const MULTILINE_KEYS = new Set(['bash', 'sh', 'run']);
-
-function humanize(key) {
-  return key
-    .replaceAll(/[-_]+/g, ' ')
-    .replaceAll(/\b\w/g, (c) => c.toUpperCase());
-}
-
-function refName(subschema) {
-  const ref = subschema?.$ref;
-  if (typeof ref === 'string' && ref.startsWith('#/$defs/')) return ref.slice('#/$defs/'.length);
-  return null;
-}
-
-/** Infer the editor control kind for one plugin property subschema. */
-export function inferFieldKind(key, subschema) {
-  if (MULTILINE_KEYS.has(key)) return 'multiline';
-  const types = new Set();
-  const queue = [subschema];
-  while (queue.length > 0) {
-    const node = queue.shift();
-    if (!node || typeof node !== 'object') continue;
-    if (refName(node) === 'stringList') types.add('array');
-    if (typeof node.type === 'string') types.add(node.type);
-    for (const branch of node.anyOf ?? node.oneOf ?? node.allOf ?? []) queue.push(branch);
-  }
-  if (types.has('boolean')) return 'boolean';
-  if (types.has('array')) {
-    // A list of plain strings renders as the string-list control.
-    const items = collectListItems(subschema);
-    if (items !== null && [...items].every((t) => t === 'string')) return 'string-list';
-    return 'freeform';
-  }
-  if (types.has('number')) return 'number';
-  if (types.has('string')) return 'text';
-  return 'freeform';
-}
-
-/** Collect the `type` names of list items, or null when not a string list. */
-function collectListItems(subschema) {
-  const seen = new Set();
-  let sawList = false;
-  const queue = [subschema];
-  while (queue.length > 0) {
-    const node = queue.shift();
-    if (!node || typeof node !== 'object') continue;
-    if (refName(node) === 'stringList') {
-      sawList = true;
-      continue;
-    }
-    if (node.type === 'array' && node.items) {
-      sawList = true;
-      const items = node.items.anyOf ? node.items.anyOf : [node.items];
-      for (const item of items) {
-        if (item?.type === 'null') continue;
-        if (typeof item?.type === 'string') seen.add(item.type);
-        else if (refName(item) !== 'stringList') return null;
-      }
-      continue;
-    }
-    if (node.type === 'string' || node.type === 'null') continue; // scalar alternative alongside a list is fine
-    for (const branch of node.anyOf ?? node.oneOf ?? []) queue.push(branch);
-  }
-  return sawList ? seen : null;
-}
-
-function describeProperty(key, subschema) {
-  if (typeof subschema?.description === 'string') return subschema.description;
-  const anyOf = subschema?.anyOf ?? [];
-  for (const branch of anyOf) {
-    if (typeof branch?.description === 'string') return branch.description;
-  }
-  return undefined;
-}
-
-/** Generate the committed src/generated/plugin-catalog.ts module body. */
-export function generatePluginCatalogCode(schema) {
-  const plugins = schema?.$defs?.plugins;
-  if (!plugins || typeof plugins !== 'object') {
-    throw new Error('schema has no $defs.plugins; cannot generate the plugin catalog');
-  }
-
-  const entries = Object.keys(plugins)
-    .sort()
-    .map((name) => {
-      const properties = plugins[name]?.properties ?? {};
-      const fields = Object.keys(properties)
-        .sort()
-        .map((key) => {
-          const subschema = properties[key];
-          const description = describeProperty(key, subschema);
-          const field = {
-            key,
-            label: humanize(key),
-            kind: inferFieldKind(key, subschema),
-          };
-          if (description !== undefined) field.description = description;
-          return field;
-        });
-      return { name, fields };
-    });
-
-  const lines = [
-    'export type PluginFieldKind =',
-    "  | 'text'",
-    "  | 'multiline'",
-    "  | 'boolean'",
-    "  | 'number'",
-    "  | 'string-list'",
-    "  | 'freeform';",
-    '',
-    'export interface PluginFieldDescriptor {',
-    '  readonly key: string;',
-    '  readonly label: string;',
-    '  readonly kind: PluginFieldKind;',
-    '  readonly description?: string;',
-    '}',
-    '',
-    'export interface PluginCatalogEntry {',
-    '  readonly name: string;',
-    '  readonly fields: readonly PluginFieldDescriptor[];',
-    '}',
-    '',
-    '/** Every plugin the schema knows about, with its editable fields. */',
-    'export const PLUGIN_CATALOG: readonly PluginCatalogEntry[] = [',
-  ];
-
-  for (const entry of entries) {
-    lines.push('  {');
-    lines.push(`    name: ${JSON.stringify(entry.name)},`);
-    lines.push('    fields: [');
-    for (const field of entry.fields) {
-      const parts = [
-        `key: ${JSON.stringify(field.key)}`,
-        `label: ${JSON.stringify(field.label)}`,
-        `kind: ${JSON.stringify(field.kind)}`,
-      ];
-      if (field.description !== undefined) parts.push(`description: ${JSON.stringify(field.description)}`);
-      lines.push(`      { ${parts.join(', ')} },`);
-    }
-    lines.push('    ],');
-    lines.push('  },');
-  }
-
-  lines.push('];');
-  lines.push('');
-  lines.push('/** Plugin names in catalog order. */');
-  lines.push('export const PLUGIN_NAMES: readonly string[] = PLUGIN_CATALOG.map((entry) => entry.name);');
-  lines.push('');
-
-  return lines.join('\n');
-}
-
 function main() {
   const schema = JSON.parse(readFileSync(schemaPath, 'utf8'));
   const code = generateValidatorCode(schema);
@@ -255,11 +94,7 @@ export default validate;
     'utf8',
   );
 
-  const catalog = generatePluginCatalogCode(schema);
-  writeFileSync(catalogPath, `${HEADER}${catalog}`, 'utf8');
-
   console.log(`Wrote ${outPath} (${code.length} bytes of code)`);
-  console.log(`Wrote ${catalogPath} (${catalog.length} bytes of code)`);
 }
 
 const isMain = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;

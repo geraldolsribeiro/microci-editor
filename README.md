@@ -123,12 +123,10 @@ make e2e           # playwright suites (first run: npx playwright install chromi
 ```
 
 After changing `schema/microci-pipeline.schema.json`, run
-`npm run compile-schema` to regenerate the precompiled validator and the
-plugin catalog (`src/generated/pipeline-validator.js` and
-`src/generated/plugin-catalog.ts`). The validator is compiled by Ajv into
-plain ESM; the catalog records every known plugin and its fields as
-schema-derived metadata. Per-plugin help shown in the guide pane is
-imported from the upstream mkdocs build with `scripts/import-plugin-docs.mjs`.
+`npm run compile-schema` to regenerate the precompiled validator
+(`src/generated/pipeline-validator.js`). The validator is compiled by Ajv
+into plain ESM. Per-plugin help shown in the guide pane is imported from
+the upstream mkdocs build with `scripts/import-plugin-docs.mjs`.
 
 Tests live in `test/` and share fixtures in `test/fixtures/`, including the
 repository's real `.microCI.yml` as a real-world fixture. The

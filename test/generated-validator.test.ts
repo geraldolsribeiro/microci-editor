@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { generatePluginCatalogCode, generateValidatorCode, HEADER } from '../scripts/compile-schema.mjs';
+import { generateValidatorCode, HEADER } from '../scripts/compile-schema.mjs';
 import { PipelineDocumentImpl, type PipelineDocument } from '../src/engine/index.js';
 import { validatePipeline } from '../src/ui/validation.js';
 import { parseFixture } from './helpers.js';
@@ -28,17 +28,6 @@ describe('generated pipeline validator', () => {
 
     expect(committed.startsWith(HEADER)).toBe(true);
     expect(committed.slice(HEADER.length).trimEnd()).toBe(generateValidatorCode(schema).trimEnd());
-  });
-
-  it('plugin catalog is in sync with schema/microci-pipeline.schema.json', () => {
-    const schemaPath = join(repoRoot, 'schema', 'microci-pipeline.schema.json');
-    const catalogPath = join(repoRoot, 'src', 'generated', 'plugin-catalog.ts');
-
-    const schema = JSON.parse(readFileSync(schemaPath, 'utf8'));
-    const committed = readFileSync(catalogPath, 'utf8');
-
-    expect(committed.startsWith(HEADER)).toBe(true);
-    expect(committed.slice(HEADER.length).trimEnd()).toBe(generatePluginCatalogCode(schema).trimEnd());
   });
 
   it('does not reference runtime code generation', () => {

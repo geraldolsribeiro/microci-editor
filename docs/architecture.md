@@ -77,13 +77,11 @@ has a 2 MiB cap and alias resolution a 100 000-resolution cap.
 
 `schema/microci-pipeline.schema.json` (draft 2020-12) is compiled at build
 time by `scripts/compile-schema.mjs` into a self-contained ESM validator
-(`src/generated/pipeline-validator.js`). The same script emits
-`src/generated/plugin-catalog.ts`, a typed catalog of every plugin the
-schema knows about with its fields, so the schema and the generated
-artifacts can never drift. The runtime bundle never executes
+(`src/generated/pipeline-validator.js`), so the schema and the generated
+artifact can never drift. The runtime bundle never executes
 `new Function`, so the artifact is safe under a strict CSP. Regenerate
-with `npm run compile-schema`; tests assert the committed generated files
-are in sync with the schema.
+with `npm run compile-schema`; tests assert the committed generated file
+is in sync with the schema.
 
 Per-plugin help in the guide pane comes from upstream: `scripts/import-plugin-docs.mjs`
 extracts the plugin pages of the upstream mkdocs build (`site/` in the
