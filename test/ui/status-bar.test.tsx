@@ -32,7 +32,7 @@ function state(overrides: Partial<EditorState> = {}): EditorState {
   };
 }
 
-const panes: PaneVisibility = { nav: true, structured: true, yaml: true };
+const panes: PaneVisibility = { nav: true, guide: true, yaml: true };
 
 describe('<StatusBar />', () => {
   it('shows mode, filename, and saved state', () => {

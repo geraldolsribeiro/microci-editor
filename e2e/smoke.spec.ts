@@ -5,9 +5,9 @@ function nav(page: Page) {
   return page.getByRole('navigation', { name: 'Pipeline navigation' });
 }
 
-/** The structured inspector pane in the middle of the app. */
-function inspector(page: Page) {
-  return page.getByRole('region', { name: 'Pipeline inspector' });
+/** The guide pane in the middle of the app. */
+function guide(page: Page) {
+  return page.getByRole('region', { name: 'Pipeline guide' });
 }
 
 test('app boots with the default pipeline', async ({ page }) => {
@@ -33,39 +33,25 @@ test('adding a step updates the pipeline', async ({ page }) => {
   await expect(page.getByText('No errors')).toBeVisible();
 });
 
-test('selecting a step in the nav shows it in the inspector', async ({ page }) => {
+test('selecting a step in the nav shows its plugin guide', async ({ page }) => {
   await page.goto('/');
+
+  // With no selection the guide shows the hand-editing overview.
+  await expect(
+    guide(page).getByRole('heading', { name: 'Editing your pipeline' }),
+  ).toBeVisible();
 
   const stepButton = nav(page).getByRole('button', { name: /build/ });
   await stepButton.click();
   await expect(stepButton).toHaveAttribute('aria-current', 'true');
 
-  // The structured editor now shows the selected step's fields.
-  await expect(inspector(page).getByLabel('Name')).toHaveValue('build');
-});
-
-test('selecting a plugin exposes its fields and updates the YAML', async ({ page }) => {
-  await page.goto('/');
-
-  await nav(page).getByRole('button', { name: /build/ }).click();
-  const pluginSelect = inspector(page).getByLabel('Plugin');
-  // The default pipeline ships a bash-plugin build step.
-  await expect(pluginSelect).toHaveValue('bash');
-
-  await pluginSelect.selectOption('git_publish');
-
-  // The git_publish catalog fields become editable… (git_url is required by
-  // the schema and absent, so it starts with the "Set" affordance).
-  const gitUrlControl = inspector(page).getByText('Git Url').locator('..');
-  await gitUrlControl.getByRole('button', { name: 'Set' }).click();
-  const gitUrl = inspector(page).getByLabel('Git Url');
-  await expect(gitUrl).toBeEnabled();
-  await gitUrl.fill('https://example.com/site.git');
-  await gitUrl.press('Tab');
-
-  // …the YAML source reflects the plugin…
-  await expect(page.locator('.cm-content')).toContainText('git_publish');
-  // …and the document stays schema-valid.
+  // The guide now shows the selected step and its plugin documentation.
+  await expect(
+    guide(page).getByRole('heading', { name: 'Step 1: build' }),
+  ).toBeVisible();
+  await expect(
+    guide(page).getByRole('heading', { name: /Bash plugin/ }),
+  ).toBeVisible();
   await expect(page.getByText('No errors')).toBeVisible();
 });
 
@@ -79,7 +65,7 @@ test('parse errors surface in the diagnostics panel', async ({ page }) => {
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('steps:\n- name: broken\n- check: *missing');
 
-  const diagnostics = inspector(page).getByRole('region', { name: 'Diagnostics' });
+  const diagnostics = guide(page).getByRole('region', { name: 'Diagnostics' });
   await expect(diagnostics.getByText(/Parse error/)).toBeVisible();
   await expect(diagnostics.getByRole('heading', { name: /1 error/ })).toBeVisible();
 });
@@ -108,18 +94,16 @@ test('import, edit, undo/redo and download preserve comments', async ({ page }) 
   await expect(nav(page).getByRole('button', { name: /build/ })).toBeVisible();
   await expect(page.getByText('No errors')).toBeVisible();
 
-  // Edit the first step's name through the structured inspector.
-  await nav(page).getByRole('button', { name: /build/ }).click();
-  const nameField = inspector(page).getByLabel('Name');
-  await nameField.fill('build-renamed');
-  await nameField.press('Tab');
-  await expect(nameField).toHaveValue('build-renamed');
+  // Edit the pipeline by adding a step through the navigation pane.
+  await nav(page).getByRole('button', { name: 'Add step' }).click();
+  const newStep = nav(page).getByRole('button', { name: /new-step/ });
+  await expect(newStep).toBeVisible();
 
-  // Undo restores the original name; redo applies the edit again.
+  // Undo removes the addition; redo applies it again.
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(nameField).toHaveValue('build');
+  await expect(newStep).toHaveCount(0);
   await page.getByRole('button', { name: 'Redo' }).click();
-  await expect(nameField).toHaveValue('build-renamed');
+  await expect(newStep).toBeVisible();
 
   // Download the YAML and assert the comments survived the round trip.
   const downloadPromise = page.waitForEvent('download');
@@ -133,7 +117,7 @@ test('import, edit, undo/redo and download preserve comments', async ({ page }) 
   expect(content).toContain('# Global note kept at the top');
   expect(content).toContain('# note for build');
   expect(content).toContain('# note for test');
-  expect(content).toContain('name: build-renamed');
+  expect(content).toContain('name: new-step');
 });
 
 test('selecting a step scrolls the YAML source pane to it', async ({ page }) => {

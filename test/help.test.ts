@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { getPluginHelp } from '@/help/plugin-docs'
+import { getPluginHelp } from '@/help/plugin-docs.js'
 
 describe('plugin help import', () => {
   it('serves documentation for known plugins', () => {

@@ -30,7 +30,7 @@ src/
                  never the engine AST, never fetch directly.
   components/ui/ shadcn/ui primitives.
 mock/            Dev-only mock of API v1 (Vite middleware, `apply: 'serve'`).
-scripts/         Build tooling (schema precompile, artifact packaging/verify).
+scripts/         Build tooling (schema precompile, doc import, artifact packaging/verify).
 schema/          JSON Schema for microCI pipelines (draft 2020-12).
 test/ e2e/       Vitest unit/RTL suites; Playwright end-to-end suites.
 ```
@@ -79,12 +79,18 @@ has a 2 MiB cap and alias resolution a 100 000-resolution cap.
 time by `scripts/compile-schema.mjs` into a self-contained ESM validator
 (`src/generated/pipeline-validator.js`). The same script emits
 `src/generated/plugin-catalog.ts`, a typed catalog of every plugin the
-schema knows about with its editable fields (key, label, control kind,
-description); the structured editor renders its plugin selector and
-per-plugin field controls from that catalog, so schema and UI can never
-drift. The runtime bundle never executes `new Function`, so the artifact is
-safe under a strict CSP. Regenerate with `npm run compile-schema`; tests
-assert the committed generated files are in sync with the schema.
+schema knows about with its fields, so the schema and the generated
+artifacts can never drift. The runtime bundle never executes
+`new Function`, so the artifact is safe under a strict CSP. Regenerate
+with `npm run compile-schema`; tests assert the committed generated files
+are in sync with the schema.
+
+Per-plugin help in the guide pane comes from upstream: `scripts/import-plugin-docs.mjs`
+extracts the plugin pages of the upstream mkdocs build (`site/` in the
+microCI repository) into committed HTML fragments (`src/help/plugins/`),
+strips references that cannot resolve inside the editor, and regenerates
+the `src/help/plugin-docs.ts` lookup. Re-run it after regenerating the
+upstream site.
 
 ## Testing strategy
 

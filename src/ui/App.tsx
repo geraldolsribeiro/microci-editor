@@ -45,7 +45,7 @@ import { PipelineNav } from './PipelineNav.js';
 import { SettingsDialog } from './SettingsDialog.js';
 import { ShortcutsDialog } from './ShortcutsDialog.js';
 import { StatusBar, type PaneVisibility } from './StatusBar.js';
-import { StructuredEditor } from './StructuredEditor.js';
+import { GuidePane } from './GuidePane.js';
 import { Toolbar } from './Toolbar.js';
 import { validatePipeline } from './validation.js';
 import { YamlEditor } from './YamlEditor.js';
@@ -121,7 +121,7 @@ const AUTOSAVE_DELAY_MS = 800;
 
 /**
  * App shell (spec: Phase C): three collapsible panes — pipeline navigation,
- * structured editor, and YAML source — plus toolbar and status bar. All
+ * guide, and YAML source — plus toolbar and status bar. All
  * document state flows through the EditorController; components never call
  * the engine directly. Selecting a step in one pane scrolls the others to
  * the same step.
@@ -150,7 +150,7 @@ export function App() {
   const draftCheckDone = useRef(false);
   const [panes, setPanes] = useState<PaneVisibility>({
     nav: true,
-    structured: true,
+    guide: true,
     yaml: true,
   });
 
@@ -466,23 +466,17 @@ export function App() {
           </aside>
         )}
 
-        {panes.structured && (
+        {panes.guide && (
           <section
             className="flex min-w-0 flex-1 flex-col overflow-y-auto border-r px-3 py-3"
-            aria-label="Pipeline inspector"
+            aria-label="Pipeline guide"
+            // The guide content is plain HTML with no focusable controls;
+            // make the scrollable pane itself keyboard-focusable so its
+            // content can be scrolled without a pointer (axe
+            // scrollable-region-focusable).
+            tabIndex={0}
           >
-            {document !== null ? (
-              <StructuredEditor
-                document={document}
-                selectedStep={selectedStep}
-                onApply={apply}
-              />
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                The source does not parse yet; fix the YAML to edit structured
-                properties.
-              </p>
-            )}
+            <GuidePane document={document} selectedStep={selectedStep} />
             <DiagnosticsPanel
               parseError={state.parseError}
               issues={issues}

@@ -4,14 +4,14 @@
  * visibility toggles for the collapsible three-pane layout.
  */
 
-import { CircleCheck, CircleAlert, HardDrive, PanelLeft, PanelRight, Columns2 } from 'lucide-react';
+import { CircleCheck, CircleAlert, HardDrive, PanelLeft, PanelRight, BookOpen } from 'lucide-react';
 
 import type { EditorState } from '../application/editor-controller.js';
 import { Button } from '@/components/ui/button';
 
 export interface PaneVisibility {
   nav: boolean;
-  structured: boolean;
+  guide: boolean;
   yaml: boolean;
 }
 
@@ -51,13 +51,13 @@ export function StatusBar({ state, errorCount, warningCount, panes, onTogglePane
         </Button>
         <Button
           size="icon-sm"
-          variant={panes.structured ? 'secondary' : 'ghost'}
-          aria-label="Toggle structured editor pane"
-          aria-pressed={panes.structured}
-          title="Toggle structured editor pane"
-          onClick={() => onTogglePane('structured')}
+          variant={panes.guide ? 'secondary' : 'ghost'}
+          aria-label="Toggle guide pane"
+          aria-pressed={panes.guide}
+          title="Toggle guide pane"
+          onClick={() => onTogglePane('guide')}
         >
-          <Columns2 aria-hidden />
+          <BookOpen aria-hidden />
         </Button>
         <Button
           size="icon-sm"
