@@ -138,6 +138,17 @@ export interface PipelineDocument {
   /** Moves the step at `from` to position `to` (index in the array after removal). */
   moveStep(from: number, to: number): void;
 
+  /**
+   * Appends every step defined by a template document to `steps`, creating
+   * `steps` when absent. Template step items are deep-copied — comments,
+   * scalar styles and key order are preserved, anchors are stripped — so a
+   * recipe may insert several steps at once.
+   *
+   * @throws {OperationError} the template does not parse or does not define
+   * a non-empty `steps` sequence. The document is left unmodified.
+   */
+  addStepsFromTemplate(templateSource: string): void;
+
   // ---- comments ----
 
   /**
@@ -449,6 +460,28 @@ export class PipelineDocumentImpl implements PipelineDocument {
     if (from === to) return;
     const [item] = seq.items.splice(from, 1) as Node[];
     seq.items.splice(to, 0, item);
+    this.#markModified();
+  }
+
+  addStepsFromTemplate(templateSource: string): void {
+    const parsed = PipelineDocumentImpl.parse(templateSource);
+    if (!parsed.ok) {
+      throw new OperationError(`Template could not be parsed: ${parsed.error.message}`);
+    }
+    const templateRoot = (parsed.document as PipelineDocumentImpl).#doc.contents;
+    if (!isMap(templateRoot)) {
+      throw new OperationError('Template does not contain a mapping.');
+    }
+    const templateSteps = templateRoot.get('steps', true);
+    if (!isSeq(templateSteps) || templateSteps.items.length === 0) {
+      throw new OperationError("Template does not define a non-empty 'steps' sequence.");
+    }
+
+    this.ensureSteps();
+    const seq = this.#requireStepsSeq();
+    for (const item of templateSteps.items) {
+      seq.items.push(cloneNode(item as Node));
+    }
     this.#markModified();
   }
 
