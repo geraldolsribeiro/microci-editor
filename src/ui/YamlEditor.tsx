@@ -3,7 +3,7 @@ import { yaml } from '@codemirror/lang-yaml';
 import { EditorState, StateEffect, StateField, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import { basicSetup } from 'codemirror';
-import { foldSteps } from './folding.js';
+import { foldSteps, unfoldStep } from './folding.js';
 import { findStepOffset } from './step-positions.js';
 
 /** Carries the requested reveal-step index into the highlight field. */
@@ -129,14 +129,20 @@ export function YamlEditor({ value, onValueChange, ariaLabel = 'YAML source', re
     if (replacementFold !== null) view.dispatch(replacementFold);
   }, [value]);
 
-  // When the selection changes, highlight the step and position it as the
-  // second visible line (one line of context above it). `findStepOffset`
-  // only counts the dashes at the `steps` sequence items' indentation, so
-  // nested lists inside a step never shift the count.
+  // When the selection changes, expand the step, highlight it, and position
+  // it as the second visible line (one line of context above it).
+  // `findStepOffset` only counts the dashes at the `steps` sequence items'
+  // indentation, so nested lists inside a step never shift the count.
   useEffect(() => {
     const view = viewRef.current;
     if (view === null) return;
     const index = revealStep ?? null;
+    // Selecting a step also expands it: unfold its fold (if any) so the body
+    // becomes visible before the pane is positioned.
+    if (index !== null) {
+      const unfold = unfoldStep(view.state, index);
+      if (unfold !== null) view.dispatch(unfold);
+    }
     view.dispatch({ effects: revealStepEffect.of(index) });
     if (index === null) return;
     const offset = findStepOffset(view.state.doc.toString(), index);

@@ -3,7 +3,12 @@ import { EditorState } from '@codemirror/state';
 import { yaml } from '@codemirror/lang-yaml';
 import { codeFolding, foldState, foldable } from '@codemirror/language';
 import { describe, expect, it } from 'vitest';
-import { foldSteps, stepFoldRanges } from '../src/ui/folding.js';
+import {
+  foldSteps,
+  stepFoldRanges,
+  unfoldStep,
+  type FoldRange,
+} from '../src/ui/folding.js';
 
 const SAMPLE = readFileSync('src/samples/microci.yml', 'utf-8');
 
@@ -88,5 +93,46 @@ describe('foldSteps', () => {
     // decoration per folded step.
     const next = state.update(transaction!).state;
     expect(next.field(foldState).size).toBe(15);
+  });
+});
+
+/** Enumerate the ranges currently held by the fold state. */
+function foldedRangeList(state: EditorState): FoldRange[] {
+  const ranges: FoldRange[] = [];
+  state.field(foldState).between(0, state.doc.length, (from, to) => {
+    ranges.push({ from, to });
+  });
+  return ranges;
+}
+
+describe('unfoldStep', () => {
+  it('unfolds only the selected step', () => {
+    const state = stateFor(SAMPLE);
+    const folded = state.update(foldSteps(state)!).state;
+    const ranges = stepFoldRanges(state);
+
+    const unfold = unfoldStep(folded, 3);
+    expect(unfold).not.toBeNull();
+    const next = folded.update(unfold!).state;
+
+    // Step 3's fold is gone; every other step stays folded.
+    const remaining = foldedRangeList(next);
+    expect(remaining).toHaveLength(14);
+    expect(remaining).not.toContainEqual(ranges[3]);
+    for (const [index, range] of ranges.entries()) {
+      if (index !== 3) expect(remaining).toContainEqual(range);
+    }
+  });
+
+  it('returns null when the step is not folded', () => {
+    const state = stateFor(SAMPLE);
+    expect(unfoldStep(state, 0)).toBeNull();
+  });
+
+  it('returns null for an unknown step index', () => {
+    const state = stateFor(SAMPLE);
+    const folded = state.update(foldSteps(state)!).state;
+    expect(unfoldStep(folded, 99)).toBeNull();
+    expect(unfoldStep(folded, -1)).toBeNull();
   });
 });

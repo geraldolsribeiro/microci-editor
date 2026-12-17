@@ -211,6 +211,24 @@ test('pipeline steps start folded in the YAML source pane', async ({ page }) => 
   await expect(scroller).toContainText('name: "clang-tidy"');
 });
 
+test('selecting a step in the navigation expands it in the editor', async ({ page }) => {
+  await page.goto('/');
+
+  const scroller = page.locator('.cm-scroller');
+  await expect(scroller).toContainText('- name: "C++ check with clang-tidy"');
+  // Steps start folded: the first step's plugin block is hidden.
+  await expect(scroller).not.toContainText('name: "clang-tidy"');
+
+  // Selecting the first step from the navigation expands it in place.
+  await nav(page).getByRole('button', { name: /clang-tidy/ }).click();
+  await expect(scroller).toContainText('name: "clang-tidy"');
+
+  // Only the selected step expands: the next step's header stays visible
+  // while its body remains hidden behind its fold placeholder.
+  await expect(scroller).toContainText('- name: "C++ check with cppcheck"');
+  await expect(scroller).not.toContainText('name: "cppcheck"');
+});
+
 test('typing ? in the YAML editor inserts it instead of opening shortcuts', async ({ page }) => {
   await page.goto('/');
 

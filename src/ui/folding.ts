@@ -9,7 +9,13 @@
  * document starts with all steps collapsed — the chevron then toggles
  * individual steps exactly as before.
  */
-import { ensureSyntaxTree, foldEffect, syntaxTree } from '@codemirror/language';
+import {
+  ensureSyntaxTree,
+  foldEffect,
+  foldedRanges,
+  syntaxTree,
+  unfoldEffect,
+} from '@codemirror/language';
 import type { EditorState, TransactionSpec } from '@codemirror/state';
 import { findStepOffset } from './step-positions.js';
 
@@ -77,4 +83,32 @@ export function foldSteps(state: EditorState): TransactionSpec | null {
   const ranges = stepFoldRanges(state);
   if (ranges.length === 0) return null;
   return { effects: ranges.map((range) => foldEffect.of(range)) };
+}
+
+/**
+ * Transaction that unfolds the step at `stepIndex`, if it is currently
+ * folded — selecting a step in the navigation expands it again.
+ *
+ * Returns `null` when there is nothing to unfold: the step index is out of
+ * range, the step is already expanded, or its fold is gone.
+ */
+export function unfoldStep(
+  state: EditorState,
+  stepIndex: number,
+): TransactionSpec | null {
+  const doc = state.doc;
+  const offset = findStepOffset(doc.toString(), stepIndex);
+  if (offset === null) return null;
+  const line = doc.lineAt(offset);
+  // A step's fold starts at the end of its first line (see stepFoldRanges);
+  // unfold exactly that range. `unfoldEffect` is a no-op unless the range
+  // matches an existing fold, so an already-expanded step stays untouched.
+  let target: FoldRange | null = null;
+  foldedRanges(state).between(line.from, line.to + 1, (from, to) => {
+    if (target === null && from >= line.from && from <= line.to) {
+      target = { from, to };
+    }
+  });
+  if (target === null) return null;
+  return { effects: [unfoldEffect.of(target)] };
 }
