@@ -1,0 +1,50 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.4.0] - 2026-12-17
+
+### Added
+
+- Plugin picker for adding steps: "Add step" asks which plugin to use and
+  inserts its official step template; multi-step recipes (such as the C++
+  template) insert every step of the recipe.
+- Step templates for all 29 official microCI plugins, embedded in the single
+  offline artifact and refreshed from upstream with `npm run fetch:templates`.
+- `addStepsFromTemplate` in the document engine, which inserts a plugin
+  template and separates the new block from existing steps with a blank line.
+- A warning in the diagnostics panel when multiple pipeline steps share the
+  same name; it covers hand-edited and imported YAML as well as inserted
+  templates.
+- Selecting a step in the pipeline navigation now unfolds that step in the
+  YAML editor.
+
+### Changed
+
+- New configurations start from the real microCI `.microCI.yml` example
+  instead of a generated placeholder.
+- Pipeline steps are folded by default in the YAML editor.
+- The guide pane describes unknown-key preservation in positive,
+  user-facing wording.
+
+## [0.3.0] - 2026-12-17
+
+### Added
+
+- Web-native reboot: the Rust/egui desktop app was replaced by a
+  TypeScript engine and React client that runs in the browser and is
+  packaged as a single, fully offline HTML artifact.
+- Comment-preserving YAML document engine on `eemeli/yaml`, keeping
+  comments, anchors, aliases, scalar styles, key order and unknown
+  fields intact across edits.
+- Pipeline navigation, step list, property controls, diagnostics panel
+  with JSON-schema validation, and the embedded `/api/v1` HTTP API.
+
+[Unreleased]: https://github.com/geraldolsribeiro/microci-editor/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/geraldolsribeiro/microci-editor/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/geraldolsribeiro/microci-editor/compare/v0.1.1...v0.3.0
