@@ -18,9 +18,10 @@ test('app boots with the default pipeline', async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByText('No errors')).toBeVisible();
 
-  // Default document ships two steps; they render in the navigation pane.
-  await expect(nav(page).getByRole('button', { name: /build/ })).toBeVisible();
-  await expect(nav(page).getByRole('button', { name: /test/ })).toBeVisible();
+  // The default document is the real upstream example; its first steps
+  // render in the navigation pane.
+  await expect(nav(page).getByRole('button', { name: /clang-tidy/ })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: /cppcheck/ })).toBeVisible();
 });
 
 test('adding a step updates the pipeline', async ({ page }) => {
@@ -41,16 +42,16 @@ test('selecting a step in the nav shows its plugin guide', async ({ page }) => {
     guide(page).getByRole('heading', { name: 'Editing your pipeline' }),
   ).toBeVisible();
 
-  const stepButton = nav(page).getByRole('button', { name: /build/ });
+  const stepButton = nav(page).getByRole('button', { name: /clang-tidy/ });
   await stepButton.click();
   await expect(stepButton).toHaveAttribute('aria-current', 'true');
 
   // The guide now shows the selected step and its plugin documentation.
   await expect(
-    guide(page).getByRole('heading', { name: 'Step 1: build' }),
+    guide(page).getByRole('heading', { name: /Step 1: C\+\+ check with clang-tidy/ }),
   ).toBeVisible();
   await expect(
-    guide(page).getByRole('heading', { name: /Bash plugin/ }),
+    guide(page).getByRole('heading', { name: 'Plugin: clang-tidy' }),
   ).toBeVisible();
   await expect(page.getByText('No errors')).toBeVisible();
 });
@@ -77,6 +78,18 @@ test('draft persists across reloads', async ({ page }) => {
   await editor.click();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('microciVersion: "1"\n');
+
+  // Autosave is debounced, and a bootstrap draft (holding the default
+  // source) already exists from the first load: wait until the draft
+  // actually contains the edit before reloading, or the reload races the
+  // save. (The old default sample happened to contain `microciVersion`,
+  // which masked this race.)
+  await page.waitForFunction(() => {
+    const stored = Object.keys(localStorage)
+      .filter((key) => key.startsWith('microci-editor:draft:'))
+      .map((key) => localStorage.getItem(key) ?? '');
+    return stored.some((value) => value.includes('microciVersion'));
+  });
 
   await page.reload();
 

@@ -96,6 +96,11 @@ export function YamlEditor({ value, onValueChange, ariaLabel = 'YAML source', re
       parent: host,
     });
     viewRef.current = view;
+    // Make the content an explicit Tab stop. Longer documents make the
+    // scroller scrollable, and a scrollable region must offer keyboard
+    // access: `.cm-content` is contenteditable but carries no tabindex, so
+    // assistive tech and Tab users need an explicit focus target.
+    view.contentDOM.tabIndex = 0;
 
     return () => {
       view.destroy();

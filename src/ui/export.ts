@@ -16,7 +16,9 @@ export function sanitizeFileName(raw: string): string {
     .replace(/-+/g, '-')
     .replace(/^-+|-+$/g, '')
     .replace(/\.(yml|yaml)$/i, '');
-  const base = cleaned.length > 0 ? cleaned : 'pipeline';
+  // Fall back to the default configuration file name when nothing usable
+  // is provided.
+  const base = cleaned.length > 0 ? cleaned : '.microCI';
   return `${base}.yml`;
 }
 

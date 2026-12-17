@@ -20,10 +20,10 @@ describe('sanitizeFileName', () => {
     );
   });
 
-  it('falls back to "pipeline" when nothing usable remains', () => {
-    expect(sanitizeFileName('')).toBe('pipeline.yml');
-    expect(sanitizeFileName('   ')).toBe('pipeline.yml');
-    expect(sanitizeFileName('///')).toBe('pipeline.yml');
+  it('falls back to the default configuration name when nothing usable remains', () => {
+    expect(sanitizeFileName('')).toBe('.microCI.yml');
+    expect(sanitizeFileName('   ')).toBe('.microCI.yml');
+    expect(sanitizeFileName('///')).toBe('.microCI.yml');
   });
 });
 

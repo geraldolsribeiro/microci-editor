@@ -311,7 +311,7 @@ export function App() {
   }, [state.loading]);
 
   const handleDownload = useCallback(() => {
-    const filename = state.config?.filename ?? 'pipeline.yml';
+    const filename = state.config?.filename ?? STANDALONE_FILENAME;
     downloadYaml(state.source, filename);
   }, [state.source, state.config]);
 
@@ -535,11 +535,11 @@ export function App() {
           open
           serverSource={state.conflict.serverSource}
           localSource={state.source}
-          filename={state.config?.filename ?? 'pipeline.yml'}
+          filename={state.config?.filename ?? STANDALONE_FILENAME}
           onReloadServer={() => controller.resolveConflict('reload-server')}
           onKeepLocal={() => controller.resolveConflict('keep-local')}
           onDownloadLocal={() => {
-            const name = state.config?.filename ?? 'pipeline.yml';
+            const name = state.config?.filename ?? STANDALONE_FILENAME;
             downloadYaml(state.source, name);
           }}
         />
