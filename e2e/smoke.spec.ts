@@ -49,6 +49,20 @@ test('adding a step asks for a plugin and inserts its template', async ({ page }
   await expect(page.getByText('No errors')).toBeVisible();
 });
 
+test('duplicate step names raise a warning', async ({ page }) => {
+  await page.goto('/');
+
+  await addStepViaPicker(page, 'bash');
+  await addStepViaPicker(page, 'bash');
+
+  const diagnostics = guide(page).getByRole('region', { name: 'Diagnostics' });
+  await expect(
+    diagnostics.getByText(
+      /Duplicate step name "Build static version of microCI" used in steps \d+, \d+\./,
+    ),
+  ).toBeVisible();
+});
+
 test('selecting a step in the nav shows its plugin guide', async ({ page }) => {
   await page.goto('/');
 

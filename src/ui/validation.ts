@@ -18,6 +18,33 @@ export function validatePipeline(document: PipelineDocument): ValidationIssue[] 
   return (validate.errors ?? []).map(toIssue);
 }
 
+/**
+ * Warn about step names shared by two or more steps. Official templates
+ * (e.g. fetch) reuse names on purpose, so duplicated names are a warning,
+ * not a schema error.
+ */
+export function duplicateStepNameWarnings(
+  document: PipelineDocument,
+): string[] {
+  const occurrences = new Map<string, number[]>();
+  for (const step of document.getSteps()) {
+    const name = step.name;
+    if (name === undefined || name === '') continue;
+    const seen = occurrences.get(name);
+    if (seen) seen.push(step.index + 1);
+    else occurrences.set(name, [step.index + 1]);
+  }
+  const warnings: string[] = [];
+  for (const [name, indices] of occurrences) {
+    if (indices.length > 1) {
+      warnings.push(
+        `Duplicate step name "${name}" used in steps ${indices.join(', ')}.`,
+      );
+    }
+  }
+  return warnings;
+}
+
 function toIssue(error: ErrorObject): ValidationIssue {
   const path = error.instancePath.replace(/^\//, '').replaceAll('/', '.');
   return {
