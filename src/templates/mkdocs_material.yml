@@ -1,0 +1,30 @@
+---
+steps:
+
+  - name: "Build HTML documentation"
+    description: "Build project documentation"
+    plugin:
+      name: "mkdocs_material"
+      action: "build"
+
+  - name: "Documentation preview http://localhost:8000 (Ctrl+C to stop)"
+    description: "Serve documentation preview at port 8000"
+    only: "serve"
+    plugin:
+      name: "mkdocs_material"
+      action: "serve"
+      port: 8000
+
+  - name: "Publish documentation"
+    description: "Publish documentation using git"
+    ssh:
+      # Use your SSH credential to update the documentation site
+      copy_from: "${HOME}/.ssh"
+      copy_to: "/root/.ssh"
+    plugin:
+      name: "git_publish"
+      git_url: "ssh://git@someurl.com/site.git"
+      copy_to: "/deploy"
+      copy_from: "site"
+      clean_before: true
+

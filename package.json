@@ -18,6 +18,7 @@
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
     "e2e": "playwright test",
+    "fetch:templates": "node scripts/fetch-step-templates.mjs",
     "compile-schema": "node scripts/compile-schema.mjs",
     "lint": "eslint .",
     "verify:artifact": "node scripts/verify-artifact.mjs"

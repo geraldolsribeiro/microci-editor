@@ -1,0 +1,30 @@
+#   # raspberry_pico plugin
+#   
+#   Defaults: docker image intmain/microci_raspberry_pico:latest, network none.
+#   Tip: you can remove the optional fields, the default values will be applied
+#   
+steps:
+  - name: "Build Raspberry Pi Pico firmware"
+    docker: "intmain/microci_raspberry_pico:latest"  # default image for this plugin
+    plugin:
+      name: raspberry_pico
+      board: pico2 # Optional; pico | pico_w | pico2 | pico2_w
+      bash: |
+        rm -rf build
+        cmake -S . -B build
+        cmake --build build
+
+  - name: "Pico board Information"
+    docker: "intmain/microci_raspberry_pico:latest"  # default image for this plugin
+    only: info  # run this step only for the 'info' pipeline option
+    run_as: root
+    privileged: true  # USB access requires privileged mode
+    volumes:  # mount the USB bus to reach the picotool
+      - source: /dev/bus/usb
+        destination: /dev/bus/usb
+        mode: rw
+    plugin:
+      name: raspberry_pico
+      bash: |
+        /opt/picotool/picotool info > info.txt
+
