@@ -8,6 +8,34 @@
       name="description"
       content="Air-gapped, browser-native editor with in-context guidance for microCI YAML workflows."
     />
+    <script>
+      // Retire stale service workers and Cache Storage left behind by old
+      // deployments. The app is a single self-contained file and must never
+      // be served from a service-worker cache, or visitors keep seeing the
+      // old version until they hard-refresh.
+      ;(function () {
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker
+            .getRegistrations()
+            .then(function (registrations) {
+              registrations.forEach(function (registration) {
+                registration.unregister();
+              });
+            })
+            .catch(function () {});
+        }
+        if ('caches' in window) {
+          caches
+            .keys()
+            .then(function (keys) {
+              keys.forEach(function (key) {
+                caches.delete(key);
+              });
+            })
+            .catch(function () {});
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
