@@ -3,6 +3,7 @@ import { yaml } from '@codemirror/lang-yaml';
 import { EditorState, StateEffect, StateField, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import { basicSetup } from 'codemirror';
+import { foldSteps } from './folding.js';
 import { findStepOffset } from './step-positions.js';
 
 /** Carries the requested reveal-step index into the highlight field. */
@@ -102,6 +103,12 @@ export function YamlEditor({ value, onValueChange, ariaLabel = 'YAML source', re
     // assistive tech and Tab users need an explicit focus target.
     view.contentDOM.tabIndex = 0;
 
+    // Steps start collapsed: pre-apply the fold the gutter chevron would
+    // produce for each step (see ./folding.ts). The dispatch also refreshes
+    // the syntax-tree snapshot, so chevrons render for every step.
+    const initialFold = foldSteps(view.state);
+    if (initialFold !== null) view.dispatch(initialFold);
+
     return () => {
       view.destroy();
       viewRef.current = null;
@@ -117,6 +124,9 @@ export function YamlEditor({ value, onValueChange, ariaLabel = 'YAML source', re
     view.dispatch({
       changes: { from: 0, to: view.state.doc.length, insert: value },
     });
+    // A replaced document counts as opened too: keep its steps collapsed.
+    const replacementFold = foldSteps(view.state);
+    if (replacementFold !== null) view.dispatch(replacementFold);
   }, [value]);
 
   // When the selection changes, highlight the step and position it as the

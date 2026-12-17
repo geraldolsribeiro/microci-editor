@@ -155,6 +155,7 @@ test('selecting a step scrolls the YAML source pane to it', async ({ page }) => 
       scroller.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop),
     )
     .toBeLessThan(120);
+  const atStep40 = await scroller.evaluate((el) => el.scrollTop);
 
   // The revealed step carries the highlight decoration.
   await expect(page.locator('.cm-step-target')).toHaveCount(1);
@@ -164,10 +165,11 @@ test('selecting a step scrolls the YAML source pane to it', async ({ page }) => 
   await nav(page).getByRole('button', { name: /step-05/ }).click();
   await expect
     .poll(async () => scroller.evaluate((el) => el.scrollTop))
-    .toBeLessThan(before.overflow / 2);
+    .toBeLessThan(atStep40);
 
   // A mid-document step becomes the second visible line: exactly one line of
-  // context above it (the step near the document edges gets clamped).
+  // context above it — or, when the folded document ends before that, it is
+  // clamped to the bottom of the pane.
   await nav(page).getByRole('button', { name: /step-20/ }).click();
   const placement = await page.evaluate(() => {
     const scroller = document.querySelector('.cm-scroller') as HTMLElement | null;
@@ -177,11 +179,36 @@ test('selecting a step scrolls the YAML source pane to it', async ({ page }) => 
     return {
       scrollTop: scroller.scrollTop,
       offset: target.getBoundingClientRect().top - viewportTop,
+      atBottom:
+        scroller.scrollTop >= scroller.scrollHeight - scroller.clientHeight - 1,
     };
   });
   expect(placement).not.toBeNull();
   expect(placement!.offset).toBeGreaterThan(0);
-  expect(placement!.offset).toBeLessThan(40);
+  expect(placement!.offset < 40 || placement!.atBottom).toBe(true);
+});
+
+test('pipeline steps start folded in the YAML source pane', async ({ page }) => {
+  await page.goto('/');
+
+  const scroller = page.locator('.cm-scroller');
+  const gutter = page.locator('.cm-foldGutter');
+  // The gutter's first element is a hidden width spacer; real chevrons are
+  // the visible spans inside it.
+  const unfoldChevrons = gutter.locator('span[title="Unfold line"]:visible');
+
+  // Every step of the default sample collapses to its header line: the fold
+  // gutter offers unfold chevrons and folded bodies show a placeholder.
+  await expect(unfoldChevrons.first()).toBeVisible();
+  await expect(page.locator('.cm-foldPlaceholder').first()).toBeVisible();
+
+  // The first step's plugin block is hidden while the step is folded.
+  await expect(scroller).toContainText('- name: "C++ check with clang-tidy"');
+  await expect(scroller).not.toContainText('name: "clang-tidy"');
+
+  // Clicking a chevron unfolds that step again.
+  await unfoldChevrons.first().click();
+  await expect(scroller).toContainText('name: "clang-tidy"');
 });
 
 test('typing ? in the YAML editor inserts it instead of opening shortcuts', async ({ page }) => {
