@@ -91,7 +91,7 @@ scripts/         # compile-schema, import-plugin-docs, package-artifact, verify-
 schema/          # JSON Schema for microCI pipelines
 test/            # Vitest unit/RTL suites + fixtures/
 e2e/             # Playwright: smoke, embedded, artifact, accessibility
-index.html       # Vite entry
+editor.html      # Vite entry (index.html exists only on gh-pages, as the built artifact)
 .microCI.yml     # real workflow, used as an engine-test fixture
 ```
 

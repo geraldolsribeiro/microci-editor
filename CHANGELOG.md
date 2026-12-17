@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Link to the hosted editor at
+  https://geraldolsribeiro.github.io/microci-editor/ in the README.
+
 ## [0.4.0] - 2026-12-17
 
 ### Added
