@@ -479,8 +479,15 @@ export class PipelineDocumentImpl implements PipelineDocument {
 
     this.ensureSteps();
     const seq = this.#requireStepsSeq();
+    const hadSteps = seq.items.length > 0;
+    const firstInserted = seq.items.length;
     for (const item of templateSteps.items) {
       seq.items.push(cloneNode(item as Node));
+    }
+    if (hadSteps) {
+      // Separate the inserted block from the existing steps with a blank
+      // line; the flag survives stringification and reparsing.
+      (seq.items[firstInserted] as Node).spaceBefore = true;
     }
     this.#markModified();
   }

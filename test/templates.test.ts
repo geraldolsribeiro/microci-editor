@@ -61,6 +61,41 @@ describe('addStepsFromTemplate', () => {
     expect(d.stringify()).toContain('name: solo');
   });
 
+  it('separates the inserted block from existing steps with a blank line', () => {
+    const d = doc('name: solo\nsteps:\n  - name: only\n');
+    d.addStepsFromTemplate(templateSource('bash'));
+    expect(d.stringify()).toContain(
+      'name: only\n\n  - name: "Build static version of microCI"',
+    );
+  });
+
+  it('keeps a single blank line in front of a multi-step recipe', () => {
+    const d = doc('name: solo\nsteps:\n  - name: only\n');
+    d.addStepsFromTemplate(templateSource('cpp'));
+    const out = d.stringify();
+    expect(out).toContain(
+      'name: only\n\n  - name: "Build C++ application using GCC"',
+    );
+    // Exactly one blank line at the seam (the template keeps its own
+    // internal spacing between steps).
+    expect(out).not.toMatch(/name: only\n\n\n/);
+  });
+
+  it('does not add a blank line when inserting into an empty pipeline', () => {
+    const d = doc('name: solo\n');
+    d.addStepsFromTemplate(templateSource('bash'));
+    expect(d.stringify()).not.toMatch(/\n\n\s*- name: /);
+  });
+
+  it('round-trips the inserted blank line', () => {
+    const d = doc('name: solo\nsteps:\n  - name: only\n');
+    d.addStepsFromTemplate(templateSource('bash'));
+    const out = d.stringify();
+    const reparsed = PipelineDocumentImpl.parse(out);
+    if (!reparsed.ok) throw new Error('stringified output failed to parse');
+    expect(reparsed.document.stringify()).toBe(out);
+  });
+
   it('rejects a template that does not parse without modifying the document', () => {
     const d = doc();
     expect(() => d.addStepsFromTemplate('steps: [')).toThrow(OperationError);
