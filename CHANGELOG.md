@@ -7,12 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-17
+
 ### Added
 
 - Link to the hosted editor at
   https://geraldolsribeiro.github.io/microci-editor/ in the README.
 - Every release now attaches the generated single-file editor as an
   `index.html` release asset, built and verified by CI.
+
+### Fixed
+
+- The hosted editor now always shows the latest version: every load
+  retires stale service workers and cache storage left behind by old
+  deployments, which previously kept serving the old version until
+  visitors hard-refreshed several times.
 
 ## [0.4.0] - 2026-12-17
 
@@ -52,6 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pipeline navigation, step list, property controls, diagnostics panel
   with JSON-schema validation, and the embedded `/api/v1` HTTP API.
 
-[Unreleased]: https://github.com/geraldolsribeiro/microci-editor/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/geraldolsribeiro/microci-editor/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/geraldolsribeiro/microci-editor/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/geraldolsribeiro/microci-editor/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/geraldolsribeiro/microci-editor/compare/v0.1.1...v0.3.0
