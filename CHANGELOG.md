@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Link to the hosted editor at
   https://geraldolsribeiro.github.io/microci-editor/ in the README.
+- Every release now attaches the generated single-file editor as an
+  `index.html` release asset, built and verified by CI.
 
 ## [0.4.0] - 2026-12-17
 

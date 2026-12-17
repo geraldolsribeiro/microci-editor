@@ -21,7 +21,8 @@ anchors, aliases, quoting style, or unknown fields**.
 
 - **Standalone** — open `dist/editor.html` locally or host it anywhere.
   Fully offline; edits are kept as browser-local drafts (`localStorage`),
-  which can be disabled in Settings.
+  which can be disabled in Settings. Every [release](https://github.com/geraldolsribeiro/microci-editor/releases)
+  attaches the prebuilt single-file editor as `index.html`.
 - **Embedded** — served by a microCI server inside an iframe. The editor
   loads and saves the server's configuration through the same-origin
   [API v1](./docs/editor-api-v1.md) with optimistic concurrency and an
