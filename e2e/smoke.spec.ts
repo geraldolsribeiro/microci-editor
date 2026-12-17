@@ -10,6 +10,16 @@ function guide(page: Page) {
   return page.getByRole('region', { name: 'Pipeline guide' });
 }
 
+/** Open the plugin picker and insert the template of the given plugin. */
+async function addStepViaPicker(page: Page, plugin: string) {
+  await nav(page).getByRole('button', { name: 'Add step' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Choose a plugin' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('Search plugins').fill(plugin);
+  await dialog.getByRole('button', { name: plugin, exact: true }).click();
+  await expect(dialog).toBeHidden();
+}
+
 test('app boots with the default pipeline', async ({ page }) => {
   await page.goto('/');
 
@@ -24,13 +34,18 @@ test('app boots with the default pipeline', async ({ page }) => {
   await expect(nav(page).getByRole('button', { name: /cppcheck/ })).toBeVisible();
 });
 
-test('adding a step updates the pipeline', async ({ page }) => {
+test('adding a step asks for a plugin and inserts its template', async ({ page }) => {
   await page.goto('/');
 
-  await nav(page).getByRole('button', { name: 'Add step' }).click();
+  await addStepViaPicker(page, 'bash');
 
-  // The new step appears in the navigation and the document stays valid.
-  await expect(nav(page).getByRole('button', { name: /new-step/ })).toBeVisible();
+  // The template step is appended to the navigation and selected.
+  const newStep = nav(page).getByRole('button', { name: /Build static version of microCI/ });
+  await expect(newStep).toBeVisible();
+  await expect(newStep).toHaveAttribute('aria-current', 'true');
+
+  // The editor shows the inserted template and the document stays valid.
+  await expect(page.locator('.cm-content')).toContainText('Build static version of microCI');
   await expect(page.getByText('No errors')).toBeVisible();
 });
 
@@ -108,8 +123,8 @@ test('import, edit, undo/redo and download preserve comments', async ({ page }) 
   await expect(page.getByText('No errors')).toBeVisible();
 
   // Edit the pipeline by adding a step through the navigation pane.
-  await nav(page).getByRole('button', { name: 'Add step' }).click();
-  const newStep = nav(page).getByRole('button', { name: /new-step/ });
+  await addStepViaPicker(page, 'bash');
+  const newStep = nav(page).getByRole('button', { name: /Build static version of microCI/ });
   await expect(newStep).toBeVisible();
 
   // Undo removes the addition; redo applies it again.
@@ -130,7 +145,7 @@ test('import, edit, undo/redo and download preserve comments', async ({ page }) 
   expect(content).toContain('# Global note kept at the top');
   expect(content).toContain('# note for build');
   expect(content).toContain('# note for test');
-  expect(content).toContain('name: new-step');
+  expect(content).toContain('Build static version of microCI');
 });
 
 test('selecting a step scrolls the YAML source pane to it', async ({ page }) => {

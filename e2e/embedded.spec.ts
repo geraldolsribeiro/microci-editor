@@ -78,6 +78,18 @@ function saveState(page: Page) {
   return page.getByLabel('Status bar').getByText(/^(Saved|Modified|Loading…|Saving…)$/);
 }
 
+/** Open the plugin picker and insert the bash template (makes the doc dirty). */
+async function addStepViaPicker(page: Page) {
+  await page
+    .getByRole('navigation', { name: 'Pipeline navigation' })
+    .getByRole('button', { name: 'Add step' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Choose a plugin' });
+  await dialog.getByLabel('Search plugins').fill('bash');
+  await dialog.getByRole('button', { name: 'bash', exact: true }).click();
+  await expect(dialog).toBeHidden();
+}
+
 test('bootstrap moves the token to sessionStorage and scrubs the URL', async ({ page }) => {
   await bootEmbedded(page);
 
@@ -112,16 +124,13 @@ test('saving sends the config with If-Match and reports success', async ({ page 
   const { puts } = await bootEmbedded(page);
   await waitForLoaded(page);
 
-  await page
-    .getByRole('navigation', { name: 'Pipeline navigation' })
-    .getByRole('button', { name: 'Add step' })
-    .click();
+  await addStepViaPicker(page);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
 
   await expect(saveState(page)).toHaveText('Saved');
   expect(puts).toHaveLength(1);
   expect(puts[0]?.ifMatch).toBe('W/"r1"');
-  expect(puts[0]?.body).toContain('new-step');
+  expect(puts[0]?.body).toContain('Build static version of microCI');
 });
 
 test('a 412 conflict offers discard, keep and download', async ({ page }) => {
@@ -130,10 +139,7 @@ test('a 412 conflict offers discard, keep and download', async ({ page }) => {
 
   // Another editor saves while we are editing.
   api.applyExternalChange('name: server\nsteps: []\n');
-  await page
-    .getByRole('navigation', { name: 'Pipeline navigation' })
-    .getByRole('button', { name: 'Add step' })
-    .click();
+  await addStepViaPicker(page);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
 
   await expect(
@@ -154,10 +160,7 @@ test('a 412 conflict can be resolved by keeping the local version', async ({ pag
   await waitForLoaded(page);
 
   api.applyExternalChange('name: server\nsteps: []\n');
-  await page
-    .getByRole('navigation', { name: 'Pipeline navigation' })
-    .getByRole('button', { name: 'Add step' })
-    .click();
+  await addStepViaPicker(page);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: 'The server version of .microCI.yml changed' }),
@@ -177,11 +180,7 @@ test('a read-only server rejects saves with 403', async ({ page }) => {
   const { api } = await bootEmbedded(page);
   await waitForLoaded(page);
   api.setReadOnly(true);
-
-  await page
-    .getByRole('navigation', { name: 'Pipeline navigation' })
-    .getByRole('button', { name: 'Add step' })
-    .click();
+  await addStepViaPicker(page);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
 
   await expect(page.getByRole('alert')).toContainText('read-only');
@@ -192,11 +191,7 @@ test('a 503 outage surfaces a server error without losing edits', async ({ page 
   const { api } = await bootEmbedded(page);
   await waitForLoaded(page);
   api.failNext(1);
-
-  await page
-    .getByRole('navigation', { name: 'Pipeline navigation' })
-    .getByRole('button', { name: 'Add step' })
-    .click();
+  await addStepViaPicker(page);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
 
   await expect(page.getByRole('alert')).toContainText('temporarily locked');

@@ -79,22 +79,27 @@ describe('<PipelineNav />', () => {
     }
   });
 
-  it('applies an addStep mutation through onApply', async () => {
+  it('opens the plugin picker and inserts the chosen template through onApply', async () => {
     const user = userEvent.setup();
-    const onApply = vi.fn((mutate: (doc: PipelineDocument) => void) => {
-      const doc = parse(SOURCE);
-      mutate(doc);
-      return doc.stringify();
-    });
+    const onApply = vi.fn();
+    const onSelect = vi.fn();
     render(
-      <PipelineNav document={parse(SOURCE)} selected={null} onSelect={vi.fn()} onApply={onApply} />,
+      <PipelineNav document={parse(SOURCE)} selected={null} onSelect={onSelect} onApply={onApply} />,
     );
     await user.click(screen.getByRole('button', { name: /Add step/ }));
+    expect(screen.getByRole('dialog', { name: 'Choose a plugin' })).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Search plugins'), 'bas');
+    await user.click(screen.getByRole('button', { name: 'bash' }));
+
     expect(onApply).toHaveBeenCalledTimes(1);
     const mutator = onApply.mock.calls[0]?.[0] as (doc: PipelineDocument) => void;
     const doc = parse(SOURCE);
     mutator(doc);
-    expect(doc.stringify()).toContain('new-step');
+    expect(doc.getSteps()).toHaveLength(3);
+    expect(doc.getSteps()[2]?.name).toBe('Build static version of microCI');
+    // The first inserted step becomes the selection.
+    expect(onSelect).toHaveBeenCalledWith(2);
   });
 
   it('shows an empty-state message when there are no steps', () => {
