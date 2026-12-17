@@ -2,6 +2,8 @@
 
 > Your pipeline. Your perimeter. Your editor.
 
+**[Try it online → https://geraldolsribeiro.github.io/microci-editor/](https://geraldolsribeiro.github.io/microci-editor/)**
+
 A browser-native editor for [microCI](https://microci.org) YAML pipeline
 files. It parses YAML into an AST, lets you edit the pipeline structure and
 values, and writes the file back **without destroying your comments,
