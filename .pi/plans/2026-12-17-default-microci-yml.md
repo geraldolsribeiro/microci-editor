@@ -1,6 +1,6 @@
 ---
 title: "Default to the real microCI .microCI.yml example"
-status: draft
+status: done
 created: "2026-12-17T12:05:22.484Z"
 type: feature
 ---
@@ -46,3 +46,12 @@ type: feature
 - `curl` upstream URL and `diff` against `src/samples/microci.yml` → identical.
 - `make check` green; e2e 21/21; artifact verifies OK (bundle grows ~7 KiB raw).
 - Manual sanity: fresh localStorage load shows the real example with filename `.microCI.yml`.
+
+## Done
+- Committed `f3f57da` on `refactor/polish-interface`: gate green (634 unit tests,
+  e2e 21/21, verify:artifact OK 1436.7 KiB / 359.3 KiB gzip).
+- The longer sample made the editor scroller scrollable for the first time, surfacing
+  an axe `scrollable-region-focusable` violation on `.cm-scroller`; fixed by giving
+  `.cm-content` an explicit `tabindex=0` (real keyboard improvement, not a rule disable).
+- `draft persists across reloads` e2e race fixed: the test now waits until the debounced
+  autosave actually contains the edit (the bootstrap draft alone exists from first load).
