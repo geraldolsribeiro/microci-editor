@@ -10,10 +10,11 @@
  */
 
 import type { IncomingMessage } from 'node:http';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import type { Plugin } from 'vite';
 
-import { DEFAULT_SOURCE } from '../src/storage/standalone.js';
 import { createMockApi, type MockApiResponse } from './api-v1.js';
 
 export const MOCK_API_TOKEN = 'microci-dev-token';
@@ -46,7 +47,10 @@ export function microciMockApiPlugin(): Plugin {
     configureServer(server) {
       const api = createMockApi({
         token: MOCK_API_TOKEN,
-        source: DEFAULT_SOURCE,
+        // Seed the mock server with the same real example a fresh standalone
+        // configuration starts from. Read from disk (dev-only Node context)
+        // so the config bundle never pulls in the app's `?raw` imports.
+        source: readFileSync(join(server.config.root, 'src/samples/microci.yml'), 'utf-8'),
         filename: '.microCI.yml',
       });
 

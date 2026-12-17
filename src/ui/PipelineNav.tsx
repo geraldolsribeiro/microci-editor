@@ -4,12 +4,14 @@
  * editor and YAML panes can stay in sync.
  */
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Plus } from 'lucide-react';
 
 import type { PipelineDocument } from '../engine/index.js';
+import { STEP_TEMPLATES } from '../templates/index.js';
 import { Button } from '@/components/ui/button';
+import { PluginPickerDialog } from './PluginPickerDialog.js';
 
 interface PipelineNavProps {
   document: PipelineDocument;
@@ -20,6 +22,7 @@ interface PipelineNavProps {
 
 export function PipelineNav({ document: doc, selected, onSelect, onApply }: PipelineNavProps) {
   const steps = doc.getSteps();
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   // Scroll alignment: when the selection changes (from this pane or another),
   // bring the selected step into view.
@@ -29,6 +32,17 @@ export function PipelineNav({ document: doc, selected, onSelect, onApply }: Pipe
       .getElementById(`pipeline-nav-step-${selected}`)
       ?.scrollIntoView({ block: 'nearest' });
   }, [selected, steps.length]);
+
+  const handlePick = (plugin: string) => {
+    const entry = STEP_TEMPLATES.find((candidate) => candidate.plugin === plugin);
+    if (!entry) return;
+    const firstNewIndex = doc.getSteps().length;
+    onApply((d) => {
+      d.addStepsFromTemplate(entry.source);
+    });
+    setPickerOpen(false);
+    onSelect(firstNewIndex);
+  };
 
   return (
     <nav
@@ -66,19 +80,14 @@ export function PipelineNav({ document: doc, selected, onSelect, onApply }: Pipe
           );
         })}
       </ul>
-      <Button
-        size="sm"
-        variant="outline"
-        className="self-start"
-        onClick={() =>
-          onApply((d) => {
-            d.ensureSteps();
-            d.addStep({ name: 'new-step', plugin: { name: 'bash', bash: 'echo TODO' } });
-          })
-        }
-      >
+      <Button size="sm" variant="outline" className="self-start" onClick={() => setPickerOpen(true)}>
         <Plus aria-hidden /> Add step
       </Button>
+      <PluginPickerDialog
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        onPick={handlePick}
+      />
     </nav>
   );
 }

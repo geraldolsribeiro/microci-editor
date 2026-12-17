@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { PipelineDocumentImpl, type PipelineDocument } from '../src/engine/index.js';
-import { validatePipeline } from '../src/ui/validation.js';
+import { duplicateStepNameWarnings, validatePipeline } from '../src/ui/validation.js';
 import { parseFixture, readRepoFile } from './helpers.js';
 
 function parse(source: string): PipelineDocument {
@@ -66,5 +66,48 @@ describe('validatePipeline', () => {
     const doc = parse('steps:\n  - name: a\n    name: b\n');
     expect(validatePipeline(doc)).toEqual([]);
     expect(doc.getWarnings()).toHaveLength(1);
+  });
+});
+describe('duplicateStepNameWarnings', () => {
+  it('returns no warnings when every step name is unique', () => {
+    const doc = parse(
+      'steps:\n  - name: build\n  - name: test\n',
+    );
+    expect(duplicateStepNameWarnings(doc)).toEqual([]);
+  });
+
+  it('warns once per duplicated name with 1-based step numbers', () => {
+    const doc = parse(
+      'steps:\n  - name: build\n  - name: test\n  - name: build\n',
+    );
+    expect(duplicateStepNameWarnings(doc)).toEqual([
+      'Duplicate step name "build" used in steps 1, 3.',
+    ]);
+  });
+
+  it('reports each duplicated name separately', () => {
+    const doc = parse(
+      'steps:\n  - name: a\n  - name: b\n  - name: a\n  - name: b\n',
+    );
+    expect(duplicateStepNameWarnings(doc)).toEqual([
+      'Duplicate step name "a" used in steps 1, 3.',
+      'Duplicate step name "b" used in steps 2, 4.',
+    ]);
+  });
+
+  it('ignores empty and missing names', () => {
+    const doc = parse(
+      'steps:\n  - name: ""\n  - run: echo hi\n  - name: ""\n',
+    );
+    expect(duplicateStepNameWarnings(doc)).toEqual([]);
+  });
+
+  it('treats a duplicated quoted name the same as a plain one', () => {
+    const doc = parse(
+      'steps:\n  - name: "Build app"\n  - name: Build app\n',
+    );
+    expect(duplicateStepNameWarnings(doc)).toEqual([
+      'Duplicate step name "Build app" used in steps 1, 2.',
+    ]);
   });
 });

@@ -47,7 +47,7 @@ import { ShortcutsDialog } from './ShortcutsDialog.js';
 import { StatusBar, type PaneVisibility } from './StatusBar.js';
 import { GuidePane } from './GuidePane.js';
 import { Toolbar } from './Toolbar.js';
-import { validatePipeline } from './validation.js';
+import { duplicateStepNameWarnings, validatePipeline } from './validation.js';
 import { YamlEditor } from './YamlEditor.js';
 
 const browserDraftStorage = createBrowserStorage();
@@ -162,6 +162,13 @@ export function App() {
   const issues = useMemo(
     () => (document !== null ? validatePipeline(document) : []),
     [document],
+  );
+  const warnings = useMemo(
+    () =>
+      document !== null
+        ? [...state.warnings, ...duplicateStepNameWarnings(document)]
+        : state.warnings,
+    [document, state.warnings],
   );
   const stepCount = document?.getSteps().length ?? 0;
 
@@ -311,7 +318,7 @@ export function App() {
   }, [state.loading]);
 
   const handleDownload = useCallback(() => {
-    const filename = state.config?.filename ?? 'pipeline.yml';
+    const filename = state.config?.filename ?? STANDALONE_FILENAME;
     downloadYaml(state.source, filename);
   }, [state.source, state.config]);
 
@@ -480,7 +487,7 @@ export function App() {
             <DiagnosticsPanel
               parseError={state.parseError}
               issues={issues}
-              warnings={state.warnings}
+              warnings={warnings}
               onSelectStep={setSelectedStep}
             />
           </section>
@@ -502,7 +509,7 @@ export function App() {
         errorCount={
           (state.parseError !== null ? 1 : 0) + issues.length
         }
-        warningCount={state.warnings.length}
+        warningCount={warnings.length}
         panes={panes}
         onTogglePane={togglePane}
         mode={editorMode}
@@ -535,11 +542,11 @@ export function App() {
           open
           serverSource={state.conflict.serverSource}
           localSource={state.source}
-          filename={state.config?.filename ?? 'pipeline.yml'}
+          filename={state.config?.filename ?? STANDALONE_FILENAME}
           onReloadServer={() => controller.resolveConflict('reload-server')}
           onKeepLocal={() => controller.resolveConflict('keep-local')}
           onDownloadLocal={() => {
-            const name = state.config?.filename ?? 'pipeline.yml';
+            const name = state.config?.filename ?? STANDALONE_FILENAME;
             downloadYaml(state.source, name);
           }}
         />

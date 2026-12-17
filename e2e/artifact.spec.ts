@@ -32,7 +32,8 @@ test.describe('single-file artifact (dist/editor.html)', () => {
     await expect(page.getByRole('heading', { name: 'microCI Editor' })).toBeVisible();
     const nav = page.getByRole('navigation', { name: 'Pipeline navigation' });
     await expect(nav).toBeVisible();
-    await expect(nav).toContainText('build');
+    // First step of the real upstream example (src/samples/microci.yml).
+    await expect(nav).toContainText('clang-tidy');
 
     // Local editing works offline: the status bar flips to "Modified".
     const editor = page.locator('.cm-content');

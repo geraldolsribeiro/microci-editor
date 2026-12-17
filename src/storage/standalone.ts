@@ -12,34 +12,21 @@ import {
   migrateLegacyDraft,
   saveDraft,
 } from './draft-store.js';
+import microciExample from '../samples/microci.yml?raw';
 
 export const STANDALONE_IDENTITY = 'standalone-default';
-export const STANDALONE_FILENAME = 'pipeline.yml';
+export const STANDALONE_FILENAME = '.microCI.yml';
 
-export const DEFAULT_SOURCE = [
-  '# Your pipeline. Your perimeter.',
-  'microciVersion: "1"',
-  'steps:',
-  '  - name: build',
-  '    description: |',
-  '      Build the artifact.',
-  '    plugin:',
-  '      name: bash',
-  '      bash: cargo build --release',
-  '  - name: test',
-  '    plugin:',
-  '      name: bash',
-  '      bash: cargo test',
-  '',
-].join('\n');
+/**
+ * Default document for a fresh configuration: the upstream microCI example
+ * pipeline, copied verbatim into `src/samples/microci.yml` (see that
+ * folder's README for the source and refresh command). A didactic starter
+ * example may replace it later.
+ */
+export const DEFAULT_SOURCE = microciExample;
 
-/** Source used by "New configuration": a minimal, valid pipeline. */
-export const NEW_CONFIG_SOURCE = [
-  '# New microCI pipeline',
-  'microciVersion: "1"',
-  'steps: []',
-  '',
-].join('\n');
+/** Source used by "New configuration"; currently the same real example. */
+export const NEW_CONFIG_SOURCE = DEFAULT_SOURCE;
 
 export interface StandaloneStorageOptions {
   identity?: string;

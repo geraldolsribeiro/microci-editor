@@ -3,6 +3,7 @@ import { yaml } from '@codemirror/lang-yaml';
 import { EditorState, StateEffect, StateField, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import { basicSetup } from 'codemirror';
+import { foldSteps, unfoldStep } from './folding.js';
 import { findStepOffset } from './step-positions.js';
 
 /** Carries the requested reveal-step index into the highlight field. */
@@ -96,6 +97,17 @@ export function YamlEditor({ value, onValueChange, ariaLabel = 'YAML source', re
       parent: host,
     });
     viewRef.current = view;
+    // Make the content an explicit Tab stop. Longer documents make the
+    // scroller scrollable, and a scrollable region must offer keyboard
+    // access: `.cm-content` is contenteditable but carries no tabindex, so
+    // assistive tech and Tab users need an explicit focus target.
+    view.contentDOM.tabIndex = 0;
+
+    // Steps start collapsed: pre-apply the fold the gutter chevron would
+    // produce for each step (see ./folding.ts). The dispatch also refreshes
+    // the syntax-tree snapshot, so chevrons render for every step.
+    const initialFold = foldSteps(view.state);
+    if (initialFold !== null) view.dispatch(initialFold);
 
     return () => {
       view.destroy();
@@ -112,16 +124,25 @@ export function YamlEditor({ value, onValueChange, ariaLabel = 'YAML source', re
     view.dispatch({
       changes: { from: 0, to: view.state.doc.length, insert: value },
     });
+    // A replaced document counts as opened too: keep its steps collapsed.
+    const replacementFold = foldSteps(view.state);
+    if (replacementFold !== null) view.dispatch(replacementFold);
   }, [value]);
 
-  // When the selection changes, highlight the step and position it as the
-  // second visible line (one line of context above it). `findStepOffset`
-  // only counts the dashes at the `steps` sequence items' indentation, so
-  // nested lists inside a step never shift the count.
+  // When the selection changes, expand the step, highlight it, and position
+  // it as the second visible line (one line of context above it).
+  // `findStepOffset` only counts the dashes at the `steps` sequence items'
+  // indentation, so nested lists inside a step never shift the count.
   useEffect(() => {
     const view = viewRef.current;
     if (view === null) return;
     const index = revealStep ?? null;
+    // Selecting a step also expands it: unfold its fold (if any) so the body
+    // becomes visible before the pane is positioned.
+    if (index !== null) {
+      const unfold = unfoldStep(view.state, index);
+      if (unfold !== null) view.dispatch(unfold);
+    }
     view.dispatch({ effects: revealStepEffect.of(index) });
     if (index === null) return;
     const offset = findStepOffset(view.state.doc.toString(), index);

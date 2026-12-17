@@ -10,6 +10,16 @@ function guide(page: Page) {
   return page.getByRole('region', { name: 'Pipeline guide' });
 }
 
+/** Open the plugin picker and insert the template of the given plugin. */
+async function addStepViaPicker(page: Page, plugin: string) {
+  await nav(page).getByRole('button', { name: 'Add step' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Choose a plugin' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('Search plugins').fill(plugin);
+  await dialog.getByRole('button', { name: plugin, exact: true }).click();
+  await expect(dialog).toBeHidden();
+}
+
 test('app boots with the default pipeline', async ({ page }) => {
   await page.goto('/');
 
@@ -18,19 +28,39 @@ test('app boots with the default pipeline', async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByText('No errors')).toBeVisible();
 
-  // Default document ships two steps; they render in the navigation pane.
-  await expect(nav(page).getByRole('button', { name: /build/ })).toBeVisible();
-  await expect(nav(page).getByRole('button', { name: /test/ })).toBeVisible();
+  // The default document is the real upstream example; its first steps
+  // render in the navigation pane.
+  await expect(nav(page).getByRole('button', { name: /clang-tidy/ })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: /cppcheck/ })).toBeVisible();
 });
 
-test('adding a step updates the pipeline', async ({ page }) => {
+test('adding a step asks for a plugin and inserts its template', async ({ page }) => {
   await page.goto('/');
 
-  await nav(page).getByRole('button', { name: 'Add step' }).click();
+  await addStepViaPicker(page, 'bash');
 
-  // The new step appears in the navigation and the document stays valid.
-  await expect(nav(page).getByRole('button', { name: /new-step/ })).toBeVisible();
+  // The template step is appended to the navigation and selected.
+  const newStep = nav(page).getByRole('button', { name: /Build static version of microCI/ });
+  await expect(newStep).toBeVisible();
+  await expect(newStep).toHaveAttribute('aria-current', 'true');
+
+  // The editor shows the inserted template and the document stays valid.
+  await expect(page.locator('.cm-content')).toContainText('Build static version of microCI');
   await expect(page.getByText('No errors')).toBeVisible();
+});
+
+test('duplicate step names raise a warning', async ({ page }) => {
+  await page.goto('/');
+
+  await addStepViaPicker(page, 'bash');
+  await addStepViaPicker(page, 'bash');
+
+  const diagnostics = guide(page).getByRole('region', { name: 'Diagnostics' });
+  await expect(
+    diagnostics.getByText(
+      /Duplicate step name "Build static version of microCI" used in steps \d+, \d+\./,
+    ),
+  ).toBeVisible();
 });
 
 test('selecting a step in the nav shows its plugin guide', async ({ page }) => {
@@ -41,16 +71,16 @@ test('selecting a step in the nav shows its plugin guide', async ({ page }) => {
     guide(page).getByRole('heading', { name: 'Editing your pipeline' }),
   ).toBeVisible();
 
-  const stepButton = nav(page).getByRole('button', { name: /build/ });
+  const stepButton = nav(page).getByRole('button', { name: /clang-tidy/ });
   await stepButton.click();
   await expect(stepButton).toHaveAttribute('aria-current', 'true');
 
   // The guide now shows the selected step and its plugin documentation.
   await expect(
-    guide(page).getByRole('heading', { name: 'Step 1: build' }),
+    guide(page).getByRole('heading', { name: /Step 1: C\+\+ check with clang-tidy/ }),
   ).toBeVisible();
   await expect(
-    guide(page).getByRole('heading', { name: /Bash plugin/ }),
+    guide(page).getByRole('heading', { name: 'Plugin: clang-tidy' }),
   ).toBeVisible();
   await expect(page.getByText('No errors')).toBeVisible();
 });
@@ -78,6 +108,18 @@ test('draft persists across reloads', async ({ page }) => {
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('microciVersion: "1"\n');
 
+  // Autosave is debounced, and a bootstrap draft (holding the default
+  // source) already exists from the first load: wait until the draft
+  // actually contains the edit before reloading, or the reload races the
+  // save. (The old default sample happened to contain `microciVersion`,
+  // which masked this race.)
+  await page.waitForFunction(() => {
+    const stored = Object.keys(localStorage)
+      .filter((key) => key.startsWith('microci-editor:draft:'))
+      .map((key) => localStorage.getItem(key) ?? '');
+    return stored.some((value) => value.includes('microciVersion'));
+  });
+
   await page.reload();
 
   await expect(editor).toContainText('microciVersion');
@@ -95,8 +137,8 @@ test('import, edit, undo/redo and download preserve comments', async ({ page }) 
   await expect(page.getByText('No errors')).toBeVisible();
 
   // Edit the pipeline by adding a step through the navigation pane.
-  await nav(page).getByRole('button', { name: 'Add step' }).click();
-  const newStep = nav(page).getByRole('button', { name: /new-step/ });
+  await addStepViaPicker(page, 'bash');
+  const newStep = nav(page).getByRole('button', { name: /Build static version of microCI/ });
   await expect(newStep).toBeVisible();
 
   // Undo removes the addition; redo applies it again.
@@ -117,7 +159,7 @@ test('import, edit, undo/redo and download preserve comments', async ({ page }) 
   expect(content).toContain('# Global note kept at the top');
   expect(content).toContain('# note for build');
   expect(content).toContain('# note for test');
-  expect(content).toContain('name: new-step');
+  expect(content).toContain('Build static version of microCI');
 });
 
 test('selecting a step scrolls the YAML source pane to it', async ({ page }) => {
@@ -142,6 +184,7 @@ test('selecting a step scrolls the YAML source pane to it', async ({ page }) => 
       scroller.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop),
     )
     .toBeLessThan(120);
+  const atStep40 = await scroller.evaluate((el) => el.scrollTop);
 
   // The revealed step carries the highlight decoration.
   await expect(page.locator('.cm-step-target')).toHaveCount(1);
@@ -151,10 +194,11 @@ test('selecting a step scrolls the YAML source pane to it', async ({ page }) => 
   await nav(page).getByRole('button', { name: /step-05/ }).click();
   await expect
     .poll(async () => scroller.evaluate((el) => el.scrollTop))
-    .toBeLessThan(before.overflow / 2);
+    .toBeLessThan(atStep40);
 
   // A mid-document step becomes the second visible line: exactly one line of
-  // context above it (the step near the document edges gets clamped).
+  // context above it — or, when the folded document ends before that, it is
+  // clamped to the bottom of the pane.
   await nav(page).getByRole('button', { name: /step-20/ }).click();
   const placement = await page.evaluate(() => {
     const scroller = document.querySelector('.cm-scroller') as HTMLElement | null;
@@ -164,11 +208,54 @@ test('selecting a step scrolls the YAML source pane to it', async ({ page }) => 
     return {
       scrollTop: scroller.scrollTop,
       offset: target.getBoundingClientRect().top - viewportTop,
+      atBottom:
+        scroller.scrollTop >= scroller.scrollHeight - scroller.clientHeight - 1,
     };
   });
   expect(placement).not.toBeNull();
   expect(placement!.offset).toBeGreaterThan(0);
-  expect(placement!.offset).toBeLessThan(40);
+  expect(placement!.offset < 40 || placement!.atBottom).toBe(true);
+});
+
+test('pipeline steps start folded in the YAML source pane', async ({ page }) => {
+  await page.goto('/');
+
+  const scroller = page.locator('.cm-scroller');
+  const gutter = page.locator('.cm-foldGutter');
+  // The gutter's first element is a hidden width spacer; real chevrons are
+  // the visible spans inside it.
+  const unfoldChevrons = gutter.locator('span[title="Unfold line"]:visible');
+
+  // Every step of the default sample collapses to its header line: the fold
+  // gutter offers unfold chevrons and folded bodies show a placeholder.
+  await expect(unfoldChevrons.first()).toBeVisible();
+  await expect(page.locator('.cm-foldPlaceholder').first()).toBeVisible();
+
+  // The first step's plugin block is hidden while the step is folded.
+  await expect(scroller).toContainText('- name: "C++ check with clang-tidy"');
+  await expect(scroller).not.toContainText('name: "clang-tidy"');
+
+  // Clicking a chevron unfolds that step again.
+  await unfoldChevrons.first().click();
+  await expect(scroller).toContainText('name: "clang-tidy"');
+});
+
+test('selecting a step in the navigation expands it in the editor', async ({ page }) => {
+  await page.goto('/');
+
+  const scroller = page.locator('.cm-scroller');
+  await expect(scroller).toContainText('- name: "C++ check with clang-tidy"');
+  // Steps start folded: the first step's plugin block is hidden.
+  await expect(scroller).not.toContainText('name: "clang-tidy"');
+
+  // Selecting the first step from the navigation expands it in place.
+  await nav(page).getByRole('button', { name: /clang-tidy/ }).click();
+  await expect(scroller).toContainText('name: "clang-tidy"');
+
+  // Only the selected step expands: the next step's header stays visible
+  // while its body remains hidden behind its fold placeholder.
+  await expect(scroller).toContainText('- name: "C++ check with cppcheck"');
+  await expect(scroller).not.toContainText('name: "cppcheck"');
 });
 
 test('typing ? in the YAML editor inserts it instead of opening shortcuts', async ({ page }) => {
