@@ -1,0 +1,184 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/** The pipeline navigation pane on the left of the app. */
+function nav(page: Page) {
+  return page.getByRole('navigation', { name: 'Pipeline navigation' });
+}
+
+/** The guide pane in the middle of the app. */
+function guide(page: Page) {
+  return page.getByRole('region', { name: 'Pipeline guide' });
+}
+
+test('app boots with the default pipeline', async ({ page }) => {
+  await page.goto('/');
+
+  await expect(
+    page.getByRole('heading', { name: 'microCI Editor' }),
+  ).toBeVisible();
+  await expect(page.getByText('No errors')).toBeVisible();
+
+  // Default document ships two steps; they render in the navigation pane.
+  await expect(nav(page).getByRole('button', { name: /build/ })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: /test/ })).toBeVisible();
+});
+
+test('adding a step updates the pipeline', async ({ page }) => {
+  await page.goto('/');
+
+  await nav(page).getByRole('button', { name: 'Add step' }).click();
+
+  // The new step appears in the navigation and the document stays valid.
+  await expect(nav(page).getByRole('button', { name: /new-step/ })).toBeVisible();
+  await expect(page.getByText('No errors')).toBeVisible();
+});
+
+test('selecting a step in the nav shows its plugin guide', async ({ page }) => {
+  await page.goto('/');
+
+  // With no selection the guide shows the hand-editing overview.
+  await expect(
+    guide(page).getByRole('heading', { name: 'Editing your pipeline' }),
+  ).toBeVisible();
+
+  const stepButton = nav(page).getByRole('button', { name: /build/ });
+  await stepButton.click();
+  await expect(stepButton).toHaveAttribute('aria-current', 'true');
+
+  // The guide now shows the selected step and its plugin documentation.
+  await expect(
+    guide(page).getByRole('heading', { name: 'Step 1: build' }),
+  ).toBeVisible();
+  await expect(
+    guide(page).getByRole('heading', { name: /Bash plugin/ }),
+  ).toBeVisible();
+  await expect(page.getByText('No errors')).toBeVisible();
+});
+
+test('parse errors surface in the diagnostics panel', async ({ page }) => {
+  await page.goto('/');
+
+  // Break the YAML through the CodeMirror content: an undefined alias
+  // is a hard parse error (`*missing` refers to no anchor).
+  const editor = page.locator('.cm-content');
+  await editor.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('steps:\n- name: broken\n- check: *missing');
+
+  const diagnostics = guide(page).getByRole('region', { name: 'Diagnostics' });
+  await expect(diagnostics.getByText(/Parse error/)).toBeVisible();
+  await expect(diagnostics.getByRole('heading', { name: /1 error/ })).toBeVisible();
+});
+
+test('draft persists across reloads', async ({ page }) => {
+  await page.goto('/');
+
+  const editor = page.locator('.cm-content');
+  await editor.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('microciVersion: "1"\n');
+
+  await page.reload();
+
+  await expect(editor).toContainText('microciVersion');
+});
+test('import, edit, undo/redo and download preserve comments', async ({ page }) => {
+  await page.goto('/');
+
+  // Import the commented fixture through the hidden file input.
+  await page
+    .locator('input[aria-label="Import YAML file"]')
+    .setInputFiles('e2e/fixtures/commented-pipeline.yml');
+
+  // The imported document replaces the default pipeline.
+  await expect(nav(page).getByRole('button', { name: /build/ })).toBeVisible();
+  await expect(page.getByText('No errors')).toBeVisible();
+
+  // Edit the pipeline by adding a step through the navigation pane.
+  await nav(page).getByRole('button', { name: 'Add step' }).click();
+  const newStep = nav(page).getByRole('button', { name: /new-step/ });
+  await expect(newStep).toBeVisible();
+
+  // Undo removes the addition; redo applies it again.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(newStep).toHaveCount(0);
+  await page.getByRole('button', { name: 'Redo' }).click();
+  await expect(newStep).toBeVisible();
+
+  // Download the YAML and assert the comments survived the round trip.
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download YAML' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('commented-pipeline.yml');
+
+  const stream = await download.createReadStream();
+  let content = '';
+  for await (const chunk of stream ?? []) content += chunk.toString();
+  expect(content).toContain('# Global note kept at the top');
+  expect(content).toContain('# note for build');
+  expect(content).toContain('# note for test');
+  expect(content).toContain('name: new-step');
+});
+
+test('selecting a step scrolls the YAML source pane to it', async ({ page }) => {
+  await page.goto('/');
+  await page
+    .locator('input[aria-label="Import YAML file"]')
+    .setInputFiles('e2e/fixtures/many-steps.yml');
+
+  const scroller = page.locator('.cm-scroller');
+  await expect(scroller).toBeVisible();
+
+  // The 40-step fixture (one step carries a nested list) overflows the pane.
+  const before = await scroller.evaluate((el) => ({
+    scrollTop: el.scrollTop,
+    overflow: el.scrollHeight - el.clientHeight,
+  }));
+  expect(before.overflow).toBeGreaterThan(0);
+
+  await nav(page).getByRole('button', { name: /step-40/ }).click();
+  await expect
+    .poll(async () =>
+      scroller.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop),
+    )
+    .toBeLessThan(120);
+
+  // The revealed step carries the highlight decoration.
+  await expect(page.locator('.cm-step-target')).toHaveCount(1);
+  await expect(page.locator('.cm-step-name')).toContainText('step-40');
+
+  // Selecting an earlier step scrolls back up.
+  await nav(page).getByRole('button', { name: /step-05/ }).click();
+  await expect
+    .poll(async () => scroller.evaluate((el) => el.scrollTop))
+    .toBeLessThan(before.overflow / 2);
+
+  // A mid-document step becomes the second visible line: exactly one line of
+  // context above it (the step near the document edges gets clamped).
+  await nav(page).getByRole('button', { name: /step-20/ }).click();
+  const placement = await page.evaluate(() => {
+    const scroller = document.querySelector('.cm-scroller') as HTMLElement | null;
+    const target = scroller?.querySelector('.cm-step-target') as HTMLElement | null | undefined;
+    if (!scroller || !target) return null;
+    const viewportTop = scroller.getBoundingClientRect().top;
+    return {
+      scrollTop: scroller.scrollTop,
+      offset: target.getBoundingClientRect().top - viewportTop,
+    };
+  });
+  expect(placement).not.toBeNull();
+  expect(placement!.offset).toBeGreaterThan(0);
+  expect(placement!.offset).toBeLessThan(40);
+});
+
+test('typing ? in the YAML editor inserts it instead of opening shortcuts', async ({ page }) => {
+  await page.goto('/');
+
+  const editor = page.locator('.cm-content');
+  await editor.click();
+  await page.keyboard.type('?');
+
+  // The keystroke reaches the editor; the global shortcut stays out of the way.
+  await expect(editor).toContainText('?');
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toHaveCount(0);
+});

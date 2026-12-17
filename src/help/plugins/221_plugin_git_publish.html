@@ -1,0 +1,181 @@
+
+<h1 id="git_publish-plugin">🚢 git_publish plugin</h1>
+<h2 id="overview">Overview</h2>
+<p>The <strong>microCI</strong> <code>git_publish</code> plugin copies generated files into another Git repository and commits the result.
+Use it when a pipeline produces deployable output that should become the contents of a separate repository, such as a docs site or a published frontend.</p>
+<h2 id="features">Features</h2>
+<ul>
+<li><strong>Publish output</strong> — the generated files are copied into a target git repository and pushed.</li>
+<li><strong>Branch support</strong> — the target repository branch is configurable (default <code>main</code>).</li>
+</ul>
+<h2 id="setup-and-configuration">Setup and configuration</h2>
+<p>Add a pipeline step in <code>.microCI.yml</code> and configure the <code>git_publish</code> plugin under <code>plugin</code>.</p>
+<h3 id="specific-configuration">Specific configuration</h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>string, required. Must be <code>git_publish</code>.</td>
+</tr>
+<tr>
+<td><code>git_url</code></td>
+<td>string, required. URL of the target repository (e.g. <code>git@seuservidor.com.br:awesome_deploy.git</code>).</td>
+</tr>
+<tr>
+<td><code>branch</code></td>
+<td>string, optional. Branch to clone and push (default <code>main</code>, e.g. <code>gh-pages</code>).</td>
+</tr>
+<tr>
+<td><code>copy_from</code></td>
+<td>string, optional. Folder containing the files to copy (default <code>site</code>).</td>
+</tr>
+<tr>
+<td><code>copy_to</code></td>
+<td>string, optional. Destination folder inside the container (default <code>/tmp/microci_deploy</code>).</td>
+</tr>
+<tr>
+<td><code>clean_before</code></td>
+<td>bool, optional. Remove all tracked files before copying the new ones (default <code>true</code>).</td>
+</tr>
+</tbody>
+</table>
+<h3 id="configuration-notes">Configuration notes</h3>
+<ul>
+<li>Requires <code>ssh</code> (<code>copy_from</code>, <code>copy_to</code>, <code>format: id_ed25519</code>) for SSH-based repository access.</li>
+<li>The step runs with <code>run_as: root</code> and <code>network: host</code> by default; image <code>bitnamilegacy/git:latest</code>.</li>
+<li>Set <code>clean_before</code> to false to keep existing repository files.</li>
+</ul>
+<h2 id="example">Example</h2>
+<div class="highlight"><pre><span></span><code><a href="#__codelineno-0-1" id="__codelineno-0-1" name="__codelineno-0-1"></a><span class="nt">steps</span><span class="p">:</span>
+<a href="#__codelineno-0-2" id="__codelineno-0-2" name="__codelineno-0-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Publish</span><span class="nv"> </span><span class="s">to</span><span class="nv"> </span><span class="s">another</span><span class="nv"> </span><span class="s">Git</span><span class="nv"> </span><span class="s">repository"</span>
+<a href="#__codelineno-0-3" id="__codelineno-0-3" name="__codelineno-0-3"></a><span class="w">    </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="s">"Description</span><span class="nv"> </span><span class="s">of</span><span class="nv"> </span><span class="s">this</span><span class="nv"> </span><span class="s">step"</span>
+<a href="#__codelineno-0-4" id="__codelineno-0-4" name="__codelineno-0-4"></a><span class="w">    </span><span class="nt">docker</span><span class="p">:</span><span class="w"> </span><span class="s">"bitnamilegacy/git:latest"</span><span class="w">   </span><span class="c1"># default image for this plugin</span>
+<a href="#__codelineno-0-5" id="__codelineno-0-5" name="__codelineno-0-5"></a><span class="w">    </span><span class="nt">network</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">host</span><span class="w">                          </span><span class="c1"># default network for this plugin</span>
+<a href="#__codelineno-0-6" id="__codelineno-0-6" name="__codelineno-0-6"></a><span class="w">    </span><span class="nt">envs</span><span class="p">:</span>
+<a href="#__codelineno-0-7" id="__codelineno-0-7" name="__codelineno-0-7"></a><span class="w">      </span><span class="nt">DISABLE_WELCOME_MESSAGE</span><span class="p">:</span><span class="w"> </span><span class="s">"true"</span><span class="w">           </span><span class="c1"># default environment variable</span>
+<a href="#__codelineno-0-8" id="__codelineno-0-8" name="__codelineno-0-8"></a><span class="w">    </span><span class="nt">ssh</span><span class="p">:</span>
+<a href="#__codelineno-0-9" id="__codelineno-0-9" name="__codelineno-0-9"></a><span class="w">      </span><span class="nt">format</span><span class="p">:</span><span class="w"> </span><span class="s">"id_ed25519"</span>
+<a href="#__codelineno-0-10" id="__codelineno-0-10" name="__codelineno-0-10"></a><span class="w">      </span><span class="nt">copy_from</span><span class="p">:</span><span class="w"> </span><span class="s">"${HOME}/.ssh"</span>
+<a href="#__codelineno-0-11" id="__codelineno-0-11" name="__codelineno-0-11"></a><span class="w">    </span><span class="nt">plugin</span><span class="p">:</span>
+<a href="#__codelineno-0-12" id="__codelineno-0-12" name="__codelineno-0-12"></a><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"git_publish"</span>
+<a href="#__codelineno-0-13" id="__codelineno-0-13" name="__codelineno-0-13"></a><span class="w">      </span><span class="nt">git_url</span><span class="p">:</span><span class="w"> </span><span class="s">"git@your-server.com:awesome_deploy.git"</span>
+<a href="#__codelineno-0-14" id="__codelineno-0-14" name="__codelineno-0-14"></a><span class="w">      </span><span class="nt">branch</span><span class="p">:</span><span class="w"> </span><span class="s">"gh-pages"</span>
+<a href="#__codelineno-0-15" id="__codelineno-0-15" name="__codelineno-0-15"></a><span class="w">      </span><span class="nt">copy_from</span><span class="p">:</span><span class="w"> </span><span class="s">"site"</span>
+<a href="#__codelineno-0-16" id="__codelineno-0-16" name="__codelineno-0-16"></a><span class="w">      </span><span class="nt">copy_to</span><span class="p">:</span><span class="w"> </span><span class="s">"/tmp/microci_deploy"</span>
+<a href="#__codelineno-0-17" id="__codelineno-0-17" name="__codelineno-0-17"></a><span class="w">      </span><span class="nt">clean_before</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</code></pre></div>
+<h2 id="notes">Notes</h2>
+<ul>
+<li>Works well for generated sites and release artifacts.</li>
+<li>Keeps publishing logic inside the same pipeline definition.</li>
+</ul>
+<h3 id="common-configuration">⚙️ Common configuration</h3>
+<p>All microCI steps share the same set of common fields. These are <strong>not plugin-specific</strong>: they apply
+to every plugin and are documented once in the shared snippet so each plugin page stays focused on its own parameters.</p>
+<h4 id="structure">Structure</h4>
+<div class="highlight"><pre><span></span><code><a href="#__codelineno-1-1" id="__codelineno-1-1" name="__codelineno-1-1"></a><span class="nn">---</span>
+<a href="#__codelineno-1-2" id="__codelineno-1-2" name="__codelineno-1-2"></a><span class="nt">docker</span><span class="p">:</span><span class="w"> </span><span class="s">"debian:stable-slim"</span><span class="w">    </span><span class="c1"># optional global default image for all steps</span>
+<a href="#__codelineno-1-3" id="__codelineno-1-3" name="__codelineno-1-3"></a><span class="nt">envs</span><span class="p">:</span><span class="w">                           </span><span class="c1"># optional global env vars (map)</span>
+<a href="#__codelineno-1-4" id="__codelineno-1-4" name="__codelineno-1-4"></a><span class="nt">steps</span><span class="p">:</span><span class="w">                          </span><span class="c1"># required; a list of steps</span>
+<a href="#__codelineno-1-5" id="__codelineno-1-5" name="__codelineno-1-5"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Step</span><span class="nv"> </span><span class="s">title"</span><span class="w">          </span><span class="c1"># required; unique-ish human label</span>
+<a href="#__codelineno-1-6" id="__codelineno-1-6" name="__codelineno-1-6"></a><span class="w">    </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="s">"..."</span><span class="w">          </span><span class="c1"># optional</span>
+<a href="#__codelineno-1-7" id="__codelineno-1-7" name="__codelineno-1-7"></a><span class="w">    </span><span class="nt">plugin</span><span class="p">:</span><span class="w">                     </span><span class="c1"># required</span>
+<a href="#__codelineno-1-8" id="__codelineno-1-8" name="__codelineno-1-8"></a><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;plugin&gt;</span><span class="w">            </span><span class="c1"># required; exact plugin id string</span>
+<a href="#__codelineno-1-9" id="__codelineno-1-9" name="__codelineno-1-9"></a><span class="w">      </span><span class="c1"># ... plugin-specific fields (read the plugin page!)</span>
+</code></pre></div>
+<h4 id="step-level-common-fields">Step-level common fields</h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>string; required. Shown by <code>microCI -l</code>, used in logs</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td>string. Free text, stored in the observability db</td>
+</tr>
+<tr>
+<td><code>docker</code></td>
+<td>string; default global <code>docker:</code> or <code>debian:stable-slim</code>. Image used for the step container</td>
+</tr>
+<tr>
+<td><code>network</code></td>
+<td><code>none</code> | <code>bridge</code> | <code>host</code>; default <code>none</code>. <code>bridge</code>/<code>host</code> when the step needs network (fetch, apt, git push)</td>
+</tr>
+<tr>
+<td><code>run_as</code></td>
+<td><code>root</code> | <code>user</code>; default <code>user</code> in templates. User id inside the container</td>
+</tr>
+<tr>
+<td><code>uid</code> / <code>gid</code></td>
+<td>string; default host <code>$(id -u)</code> / <code>$(id -g)</code>. Custom ownership for outputs</td>
+</tr>
+<tr>
+<td><code>envs</code></td>
+<td>map. Values may reference <code>${VAR}</code> from <code>.env</code>, <code>.env.yml</code> or <code>$HOME/.microCI.env</code></td>
+</tr>
+<tr>
+<td><code>volumes</code></td>
+<td>list of <code>{source, destination, mode}</code>. <code>mode: rw</code> (or ro); host paths mounted in the container</td>
+</tr>
+<tr>
+<td><code>devices</code></td>
+<td>list of strings. E.g. <code>"/dev/dri/"</code>; passed to docker</td>
+</tr>
+<tr>
+<td><code>privileged</code></td>
+<td>bool; default <code>false</code>. Needed for picotool USB access</td>
+</tr>
+<tr>
+<td><code>ssh</code></td>
+<td>map <code>{copy_from, copy_to, format}</code>. Inject SSH keys; <code>format: "id_ed25519"</code> etc.; with only <code>format</code>, the key is mounted from the default location for git ops</td>
+</tr>
+<tr>
+<td><code>only</code></td>
+<td>string tag. Step runs ONLY via <code>microCI -O &lt;tag&gt;</code>; otherwise skipped in normal runs</td>
+</tr>
+</tbody>
+</table>
+<h4 id="workspace">Workspace</h4>
+<p>The workspace inside the container is <code>/microci_workspace</code> (the repo root is mounted there).
+The generated script is plain Bash: <code>microCI | bash</code>.</p>
+<h4 id="secrets-and-environment-files">Secrets and environment files</h4>
+<p>Secrets (tokens, credentials for minio/jfrog/git) are never hardcoded in <code>.microCI.yml</code>.
+They live in environment files, referenced as <code>"${VAR}"</code>:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Format</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$HOME/.microCI.env</code></td>
+<td><code>VAR=VALUE</code></td>
+</tr>
+<tr>
+<td><code>.env</code> (project root)</td>
+<td><code>VAR=VALUE</code></td>
+</tr>
+<tr>
+<td><code>.env.yml</code> (project root)</td>
+<td><code>VAR: VALUE</code></td>
+</tr>
+</tbody>
+</table>
+<h4 id="unsafe-plugin-exception"><code>unsafe</code> plugin exception</h4>
+<p>The <code>unsafe</code> plugin runs commands directly on the host and <strong>rejects</strong> these step fields:
+<code>docker</code>, <code>network</code>, <code>volumes</code>, <code>run_as</code>, <code>devices</code>, <code>ssh</code>.</p>

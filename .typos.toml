@@ -2,5 +2,9 @@
 # install:  cargo install typos-cli
 # run:      typos
 
-[default.extend-words]
-egui = "egui" # Example for how to ignore a false positive
+# test/fixtures/microci-real/ holds verbatim copies of upstream microCI
+# pipelines (see the folder README); they must not be hand-edited, so they
+# are excluded from the spell check.
+[files]
+extend-exclude = ["test/fixtures/microci-real/**"]
+

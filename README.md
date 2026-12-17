@@ -1,75 +1,141 @@
-# MicroCI Editor
+# microCI Editor
 
-![MicroCI Editor logo](assets/favicon-192x192.png)
+> Your pipeline. Your perimeter. Your editor.
 
-A native Rust/egui editor for [MicroCI](https://microci.dev/) workflow files.
+A browser-native editor for [microCI](https://microci.org) YAML pipeline
+files. It parses YAML into an AST, lets you edit the pipeline structure and
+values, and writes the file back **without destroying your comments,
+anchors, aliases, quoting style, or unknown fields**.
 
-![MicroCI Editor screenshot](docs/images/screenshot.png)
+- **Runs entirely in your browser.** No backend, no network calls, no
+  telemetry. Your pipeline never leaves your machine.
+- **Comment-preserving.** Edits are applied to the YAML AST, never through a
+  JSON round-trip, so everything you did not touch survives byte-for-byte.
+- **Offline-ready.** The build produces a single self-contained
+  `dist/editor.html` that opens straight from disk (`file://`) or from any
+  static host.
 
-The editor loads `.microCI.yml` from the current working directory, displays the workflow steps, and allows editing common step fields. YAML is parsed and stored with [`yaml-edit`](https://crates.io/crates/yaml-edit) so comments and formatting are preserved when the document is saved.
+## Deployment modes
 
-## Features
+- **Standalone** — open `dist/editor.html` locally or host it anywhere.
+  Fully offline; edits are kept as browser-local drafts (`localStorage`),
+  which can be disabled in Settings.
+- **Embedded** — served by a microCI server inside an iframe. The editor
+  loads and saves the server's configuration through the same-origin
+  [API v1](./docs/editor-api-v1.md) with optimistic concurrency and an
+  explicit conflict flow. No local persistence in this mode.
 
-- Load `.microCI.yml` at startup
-- Display all workflow steps dynamically
-- Edit step fields such as `name`, `description`, `only`, `run_as`, `network`, and `docker`
-- Preserve YAML comments and formatting
-- Remove empty descriptions when saving
-- Move non-empty `description` fields next to `name`
-- Save with **File → Save** or `Ctrl+S`
-- Quit with **File → Quit** or `Ctrl+Q`
+## Status
 
-## Requirements
+The full frontend spec is implemented: comment-preserving YAML engine,
+React + shadcn/ui client (CodeMirror source pane, structured step editor,
+schema-typed property controls, diagnostics), standalone and embedded
+operation, and a single-file CSP-safe production artifact. See
+[docs/implementation-report.md](./docs/implementation-report.md) for the
+phase-by-phase report.
 
-- Rust 1.95 or newer
-- A desktop environment supported by [eframe](https://github.com/emilk/egui/tree/master/crates/eframe)
+## Engine usage
 
-## Web version
+The engine (`src/engine/`) is a standalone TypeScript library with no React
+or browser dependencies. It is usable today from Node or the browser:
 
-Try the WebAssembly version online:
+```ts
+import { PipelineDocumentImpl } from 'microci-editor';
 
-[Open MicroCI Editor in the browser](https://geraldolsribeiro.github.io/microci-editor/)
+// Parse failures are returned, never thrown.
+const result = PipelineDocumentImpl.parse(source);
+if (!result.ok) {
+  console.error(result.error.message, result.error.line, result.error.col);
+  return;
+}
+const doc = result.document;
 
-The web demo uses the embedded `.microCI.yml` example.
+// Read (alias-resolved deep copies).
+doc.getSteps(); // [{ index: 0, name: 'build' }, ...]
+doc.getValue('steps.0.run_as');
 
-## Installation
+// Edit. Scalars are edited in place, preserving style and comments.
+doc.setValue('microciVersion', '2');
 
-Install the latest published version from [crates.io](https://crates.io/crates/microci-editor):
+// Structure operations on `steps`.
+doc.addStep({ name: 'lint', run: 'golangci-lint run' }, 0);
+doc.duplicateStep(1);
+doc.moveStep(0, 2);
+doc.removeStep(2);
 
-```sh
-cargo install microci-editor
+// Comments.
+doc.getComment('steps.0.name'); // { commentBefore: ..., comment: ... } | null
+doc.setComment('steps.0.name', { inline: 'cached' });
+
+// Serialize. Unmodified documents export their original source verbatim.
+const output = doc.stringify();
 ```
 
-This installs the `microci-editor` executable.
+### Path syntax
 
-## Running
+Paths address nodes with dot keys, bracket indices, and quoted segments:
 
-Create or copy a `.microCI.yml` file into the working directory, then run:
+- `steps.0.name` and `steps[0].name` are equivalent
+- `x-perimeter.owner`
+- `steps["weird.key"].run` — quoted segments may contain dots
+
+Paths are strict: they never create keys, and out-of-range indexes or missing
+keys throw `PathNotFoundError`. Malformed paths throw `PathParseError`.
+
+### Error model
+
+- `PipelineDocumentImpl.parse()` returns a `ParseResult` — `{ ok: false,
+  error: PipelineParseError }` on failure; it never throws.
+- Mutating operations throw `OperationError` / `PathNotFoundError` **without
+  modifying the document**.
+- Parser warnings (e.g. duplicate keys, ambiguous anchors) are collected via
+  `doc.getWarnings()` so imperfect files stay editable.
+
+## Documented limitations
+
+The editor is comment-preserving, **not** a lossless YAML pretty-printer —
+see [docs/yaml-preservation.md](./docs/yaml-preservation.md) for the full
+policy, including anchor/alias handling, the comment policy on structural
+edits, and safety limits (2 MiB parse cap, 100 000 alias-resolution cap).
+
+## Documentation
+
+- [Architecture](./docs/architecture.md) — layering, data flow, testing
+  strategy.
+- [YAML preservation](./docs/yaml-preservation.md) — invariants and limits.
+- [Editor API v1](./docs/editor-api-v1.md) — embedded-mode server contract.
+- [Build & distribution](./docs/build-and-distribution.md) — the single-file
+  artifact and deployment modes.
+- [Security](./docs/security.md) — token hygiene, limits, host
+  responsibilities.
+- [Implementation report](./docs/implementation-report.md) — scope, verification,
+  deviations.
+
+## Development
 
 ```sh
-cargo run
+npm install
+make check         # typecheck + lint + unit tests (vitest)
+make dev           # vite dev server with the API v1 mock
+make dist          # compile schema → tsc → vite build → dist/editor.html
+make verify        # assert dist/ contains exactly a self-contained editor.html
+make e2e           # playwright suites (first run: npx playwright install chromium)
 ```
 
-The application aborts with a clear error if `.microCI.yml` is missing or invalid.
+After changing `schema/microci-pipeline.schema.json`, run
+`npm run compile-schema` to regenerate the precompiled validator
+(`src/generated/pipeline-validator.js`). The validator is compiled by Ajv
+into plain ESM. Per-plugin help shown in the guide pane is imported from
+the upstream mkdocs build with `scripts/import-plugin-docs.mjs`.
 
-For the development workflow, the Makefile provides:
-
-```sh
-make bacon
-```
-
-This copies `microCI.yml.sample` to `.microCI.yml` and starts Bacon.
-
-## Publishing
-
-The crate can be packaged and published with:
-
-```sh
-make publish
-```
-
-The target runs formatting checks and tests before invoking `cargo publish`.
+Tests live in `test/` and share fixtures in `test/fixtures/`, including the
+repository's real `.microCI.yml` as a real-world fixture. The
+`test/fixtures/microci-real/` suite validates every one of the 121 real
+pipeline files from the upstream microCI repository (`test/` and `new/`
+directories) against the schema and asserts comment-preserving round-trips.
+End-to-end tests live in `e2e/` (smoke, embedded, artifact, accessibility)
+and boot the Vite dev server automatically.
 
 ## License
 
-Licensed under the MIT License. See [LICENSE-MIT](LICENSE-MIT).
+MIT — see [LICENSE-MIT](./LICENSE-MIT).

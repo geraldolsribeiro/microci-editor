@@ -1,0 +1,37 @@
+# Document header comment — must survive every round trip.
+# A second header line.
+microciVersion: "1" # inline comment on a top-level key
+
+# Shared defaults consumed via merge key and alias below.
+defaults: &defaults
+  network: bridge
+  docker: "node:20"
+
+# Unknown top-level fields must be preserved verbatim.
+x-perimeter:
+  airGap: true
+  owner: platform-team # inline comment inside unknown block
+
+steps:
+  # Leading comment for the first step.
+  - name: build # end-of-line comment on step name
+    description: |
+      Multiline block script kept intact:
+        cargo build --release
+        cargo test
+    <<: *defaults
+    only: main
+    plugin:
+      name: "docmd" # quoted scalar with inline comment
+      items:
+        - ['yaml', 'new/bash.yml', 'docs/plugin_bash.md']
+        # Full-line comment between sequence items.
+        - ['yaml', 'new/pikchr.yml', 'docs/plugin_pikchr.md']
+    futureField:
+      nested: 42
+      list: [1, 2, 3]
+
+  - name: &testUser test
+    description: 'single-quoted scalar'
+    run_as: *testUser
+    docker: alpine:3.20 # unquoted scalar with inline comment

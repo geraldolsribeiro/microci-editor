@@ -1,0 +1,291 @@
+
+<h1 id="default-docker-images-per-plugin">🐳 Default docker images per plugin</h1>
+<h2 id="overview">Overview</h2>
+<p>Every pipeline step runs inside a docker container. The image used by a step is
+resolved in this priority order:</p>
+<ol>
+<li>The step-level <code>docker:</code> key, when present.</li>
+<li>The plugin default image (table below), when the plugin defines one.</li>
+<li>The global <code>docker:</code> key at the top of <code>.microCI.yml</code>.</li>
+<li>The built-in fallback: <code>debian:stable-slim</code>.</li>
+</ol>
+<p>The table below lists the default image compiled into each plugin parser
+(<code>src/*PluginStepParser.cpp</code>).</p>
+<p>This reference is also available directly from the terminal:</p>
+<div class="highlight"><pre><span></span><code><a href="#__codelineno-0-1" id="__codelineno-0-1" name="__codelineno-0-1"></a>microCI --help default_docker_images
+</code></pre></div>
+<h2 id="plugins-with-a-compiled-default-image">Plugins with a compiled default image</h2>
+<table>
+<thead>
+<tr>
+<th>Plugin</th>
+<th>Default image</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>asciidoc</code></td>
+<td><code>intmain/microci_asciidoc:latest</code></td>
+</tr>
+<tr>
+<td><code>beamer</code></td>
+<td><code>pandoc/latex:latest</code></td>
+</tr>
+<tr>
+<td><code>clang-format</code></td>
+<td><code>intmain/microci_cpp_compiler:latest</code></td>
+</tr>
+<tr>
+<td><code>clang-tidy</code></td>
+<td><code>intmain/microci_cpp_compiler:latest</code></td>
+</tr>
+<tr>
+<td><code>cpp</code></td>
+<td><code>intmain/microci_cpp_compiler:latest</code></td>
+</tr>
+<tr>
+<td><code>cppcheck</code></td>
+<td><code>intmain/microci_cpp_compiler:latest</code></td>
+</tr>
+<tr>
+<td><code>docmd</code></td>
+<td><code>intmain/microci_docmd:0.3</code></td>
+</tr>
+<tr>
+<td><code>fetch</code></td>
+<td><code>bitnamilegacy/git:latest</code></td>
+</tr>
+<tr>
+<td><code>flawfinder</code></td>
+<td><code>intmain/microci_flawfinder:latest</code></td>
+</tr>
+<tr>
+<td><code>git_publish</code></td>
+<td><code>bitnamilegacy/git:latest</code></td>
+</tr>
+<tr>
+<td><code>golang</code></td>
+<td><code>golang:latest</code></td>
+</tr>
+<tr>
+<td><code>jfrog</code></td>
+<td><code>releases-docker.jfrog.io/jfrog/jfrog-cli-full-v2-jf</code></td>
+</tr>
+<tr>
+<td><code>mermaid</code></td>
+<td><code>intmain/microci_mermaid:latest</code></td>
+</tr>
+<tr>
+<td><code>minio</code></td>
+<td><code>minio/mc:latest</code></td>
+</tr>
+<tr>
+<td><code>pandoc</code></td>
+<td><code>intmain/microci_pandoc:latest</code></td>
+</tr>
+<tr>
+<td><code>pikchr</code></td>
+<td><code>intmain/microci_pikchr:latest</code></td>
+</tr>
+<tr>
+<td><code>plantuml</code></td>
+<td><code>intmain/microci_plantuml:latest</code></td>
+</tr>
+<tr>
+<td><code>raspberry_pico</code></td>
+<td><code>intmain/microci_raspberry_pico</code></td>
+</tr>
+<tr>
+<td><code>template</code></td>
+<td><code>chevdor/tera:latest</code></td>
+</tr>
+<tr>
+<td><code>vhdl-format</code></td>
+<td><code>intmain/microci_ghdl:latest</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="plugins-using-the-global-default-image">Plugins using the global default image</h2>
+<p>These plugins have no compiled default; they use the global <code>docker:</code> key or
+the built-in fallback <code>debian:stable-slim</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Plugin</th>
+<th>Default image</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>bash</code></td>
+<td><code>debian:stable-slim</code></td>
+</tr>
+<tr>
+<td><code>doxygen</code></td>
+<td><code>debian:stable-slim</code></td>
+</tr>
+<tr>
+<td><code>skip</code></td>
+<td><code>debian:stable-slim</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="plugins-without-a-container">Plugins without a container</h2>
+<table>
+<thead>
+<tr>
+<th>Plugin</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>docker_build</code></td>
+<td>runs on the host; executes <code>docker build</code> directly.</td>
+</tr>
+<tr>
+<td><code>git_deploy</code></td>
+<td>runs on the host; no docker image involved.</td>
+</tr>
+<tr>
+<td><code>unsafe</code></td>
+<td>runs on the host; docker keys are rejected by the parser.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="configuration-based-steps-no-dedicated-parser">Configuration-based steps (no dedicated parser)</h2>
+<p>These "plugins" are <code>bash</code> steps from the <code>new/*.yml</code> templates; the image is
+set by the template, not by a parser.</p>
+<table>
+<thead>
+<tr>
+<th>Plugin</th>
+<th>Default image</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>npm</code></td>
+<td><code>node:16</code> (set in <code>new/npm.yml</code>)</td>
+</tr>
+<tr>
+<td><code>poppler</code></td>
+<td><code>intmain/microci_poppler:latest</code> (set in <code>new/poppler.yml</code>)</td>
+</tr>
+<tr>
+<td><code>mkdocs_material</code></td>
+<td><code>intmain/microci_mkdocs_material:0.4</code> (hardcoded in the parser; the step-level <code>docker:</code> key is ignored)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="notes">Notes</h2>
+<ul>
+<li><code>raspberry_pico</code> and <code>jfrog</code> images carry no tag, so docker resolves the
+  implicit <code>latest</code> tag.</li>
+<li>The step-level <code>docker:</code> key always wins over the plugin default, except for
+  <code>mkdocs_material</code>, whose image is fixed.</li>
+</ul>
+<h3 id="common-configuration">⚙️ Common configuration</h3>
+<p>All microCI steps share the same set of common fields. These are <strong>not plugin-specific</strong>: they apply
+to every plugin and are documented once in the shared snippet so each plugin page stays focused on its own parameters.</p>
+<h4 id="structure">Structure</h4>
+<div class="highlight"><pre><span></span><code><a href="#__codelineno-1-1" id="__codelineno-1-1" name="__codelineno-1-1"></a><span class="nn">---</span>
+<a href="#__codelineno-1-2" id="__codelineno-1-2" name="__codelineno-1-2"></a><span class="nt">docker</span><span class="p">:</span><span class="w"> </span><span class="s">"debian:stable-slim"</span><span class="w">    </span><span class="c1"># optional global default image for all steps</span>
+<a href="#__codelineno-1-3" id="__codelineno-1-3" name="__codelineno-1-3"></a><span class="nt">envs</span><span class="p">:</span><span class="w">                           </span><span class="c1"># optional global env vars (map)</span>
+<a href="#__codelineno-1-4" id="__codelineno-1-4" name="__codelineno-1-4"></a><span class="nt">steps</span><span class="p">:</span><span class="w">                          </span><span class="c1"># required; a list of steps</span>
+<a href="#__codelineno-1-5" id="__codelineno-1-5" name="__codelineno-1-5"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Step</span><span class="nv"> </span><span class="s">title"</span><span class="w">          </span><span class="c1"># required; unique-ish human label</span>
+<a href="#__codelineno-1-6" id="__codelineno-1-6" name="__codelineno-1-6"></a><span class="w">    </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="s">"..."</span><span class="w">          </span><span class="c1"># optional</span>
+<a href="#__codelineno-1-7" id="__codelineno-1-7" name="__codelineno-1-7"></a><span class="w">    </span><span class="nt">plugin</span><span class="p">:</span><span class="w">                     </span><span class="c1"># required</span>
+<a href="#__codelineno-1-8" id="__codelineno-1-8" name="__codelineno-1-8"></a><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;plugin&gt;</span><span class="w">            </span><span class="c1"># required; exact plugin id string</span>
+<a href="#__codelineno-1-9" id="__codelineno-1-9" name="__codelineno-1-9"></a><span class="w">      </span><span class="c1"># ... plugin-specific fields (read the plugin page!)</span>
+</code></pre></div>
+<h4 id="step-level-common-fields">Step-level common fields</h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>string; required. Shown by <code>microCI -l</code>, used in logs</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td>string. Free text, stored in the observability db</td>
+</tr>
+<tr>
+<td><code>docker</code></td>
+<td>string; default global <code>docker:</code> or <code>debian:stable-slim</code>. Image used for the step container</td>
+</tr>
+<tr>
+<td><code>network</code></td>
+<td><code>none</code> | <code>bridge</code> | <code>host</code>; default <code>none</code>. <code>bridge</code>/<code>host</code> when the step needs network (fetch, apt, git push)</td>
+</tr>
+<tr>
+<td><code>run_as</code></td>
+<td><code>root</code> | <code>user</code>; default <code>user</code> in templates. User id inside the container</td>
+</tr>
+<tr>
+<td><code>uid</code> / <code>gid</code></td>
+<td>string; default host <code>$(id -u)</code> / <code>$(id -g)</code>. Custom ownership for outputs</td>
+</tr>
+<tr>
+<td><code>envs</code></td>
+<td>map. Values may reference <code>${VAR}</code> from <code>.env</code>, <code>.env.yml</code> or <code>$HOME/.microCI.env</code></td>
+</tr>
+<tr>
+<td><code>volumes</code></td>
+<td>list of <code>{source, destination, mode}</code>. <code>mode: rw</code> (or ro); host paths mounted in the container</td>
+</tr>
+<tr>
+<td><code>devices</code></td>
+<td>list of strings. E.g. <code>"/dev/dri/"</code>; passed to docker</td>
+</tr>
+<tr>
+<td><code>privileged</code></td>
+<td>bool; default <code>false</code>. Needed for picotool USB access</td>
+</tr>
+<tr>
+<td><code>ssh</code></td>
+<td>map <code>{copy_from, copy_to, format}</code>. Inject SSH keys; <code>format: "id_ed25519"</code> etc.; with only <code>format</code>, the key is mounted from the default location for git ops</td>
+</tr>
+<tr>
+<td><code>only</code></td>
+<td>string tag. Step runs ONLY via <code>microCI -O &lt;tag&gt;</code>; otherwise skipped in normal runs</td>
+</tr>
+</tbody>
+</table>
+<h4 id="workspace">Workspace</h4>
+<p>The workspace inside the container is <code>/microci_workspace</code> (the repo root is mounted there).
+The generated script is plain Bash: <code>microCI | bash</code>.</p>
+<h4 id="secrets-and-environment-files">Secrets and environment files</h4>
+<p>Secrets (tokens, credentials for minio/jfrog/git) are never hardcoded in <code>.microCI.yml</code>.
+They live in environment files, referenced as <code>"${VAR}"</code>:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Format</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$HOME/.microCI.env</code></td>
+<td><code>VAR=VALUE</code></td>
+</tr>
+<tr>
+<td><code>.env</code> (project root)</td>
+<td><code>VAR=VALUE</code></td>
+</tr>
+<tr>
+<td><code>.env.yml</code> (project root)</td>
+<td><code>VAR: VALUE</code></td>
+</tr>
+</tbody>
+</table>
+<h4 id="unsafe-plugin-exception"><code>unsafe</code> plugin exception</h4>
+<p>The <code>unsafe</code> plugin runs commands directly on the host and <strong>rejects</strong> these step fields:
+<code>docker</code>, <code>network</code>, <code>volumes</code>, <code>run_as</code>, <code>devices</code>, <code>ssh</code>.</p>

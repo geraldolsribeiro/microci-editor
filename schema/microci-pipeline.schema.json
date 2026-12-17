@@ -1,0 +1,1429 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://microci.dev/schemas/microci-pipeline.json",
+  "title": "microCI pipeline",
+  "description": "Schema for microCI workflow files (.microCI.yml), derived from the microCI plugin parsers (microCI/src/*PluginStepParser.cpp). Known keys are type-checked; unknown keys are allowed and preserved, matching the editor's comment-preserving philosophy.",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "microciVersion": {
+      "type": "string",
+      "description": "MicroCI schema version, e.g. \"1\"."
+    },
+    "steps": {
+      "type": "array",
+      "description": "Ordered pipeline steps. Every step microCI runs needs a plugin (step.plugin.name); plain steps using run/sh/bash are accepted for compatibility.",
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    },
+    "envs": {
+      "$ref": "#/$defs/stringMap",
+      "description": "Global environment variables applied to every step."
+    },
+    "docker": {
+      "type": "string",
+      "description": "Global default Docker image for steps that do not override it."
+    }
+  },
+  "$defs": {
+    "stringList": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "stringMap": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "step": {
+      "type": "object",
+      "description": "A single pipeline step.",
+      "required": [
+        "name"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Step name shown in logs and the editor."
+        },
+        "description": {
+          "type": "string",
+          "description": "Human-readable description of the step."
+        },
+        "only": {
+          "type": "string",
+          "description": "Step selector used by the microci only <step> command."
+        },
+        "run_as": {
+          "type": "string",
+          "description": "User the step runs as inside the container (default: user)."
+        },
+        "uid": {
+          "type": "string",
+          "description": "UID inside the container (default: $(id -u))."
+        },
+        "gid": {
+          "type": "string",
+          "description": "GID inside the container (default: $(id -g))."
+        },
+        "network": {
+          "type": "string",
+          "description": "Container network mode (default per plugin, often none)."
+        },
+        "docker": {
+          "type": "string",
+          "description": "Docker image the step runs in; overrides the plugin default and the global default."
+        },
+        "workspace": {
+          "type": "string",
+          "description": "Workspace path inside the container; overrides the global default."
+        },
+        "volumes": {
+          "type": "array",
+          "items": {
+            "description": "Docker volume mount.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string"
+                  },
+                  "destination": {
+                    "type": "string"
+                  },
+                  "mode": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": true
+              }
+            ]
+          }
+        },
+        "envs": {
+          "$ref": "#/$defs/stringMap",
+          "description": "Environment variables for this step only."
+        },
+        "devices": {
+          "$ref": "#/$defs/stringList",
+          "description": "Host devices passed to the container, e.g. /dev/ttyACM0."
+        },
+        "privileged": {
+          "type": "boolean",
+          "description": "Run the container in privileged mode."
+        },
+        "ssh": {
+          "$ref": "#/$defs/ssh"
+        },
+        "plugin": {
+          "$ref": "#/$defs/plugin"
+        }
+      }
+    },
+    "ssh": {
+      "type": "object",
+      "description": "SSH settings for the step; used by plugins that copy or run over SSH.",
+      "additionalProperties": true,
+      "properties": {
+        "format": {
+          "type": "string",
+          "description": "SSH key format passed to ssh-add."
+        },
+        "key": {
+          "type": "string",
+          "description": "Path to the SSH private key."
+        },
+        "known_hosts": {
+          "type": "string",
+          "description": "Path to the known_hosts file."
+        },
+        "copy_from": {
+          "type": "string",
+          "description": "Source path mounted for copying SSH material into the container."
+        },
+        "copy_to": {
+          "type": "string",
+          "description": "Destination path for SSH material copied into the container."
+        }
+      }
+    },
+    "plugin": {
+      "type": "object",
+      "description": "Plugin invocation. Known plugins contribute their specific keys via if/then; unknown plugins and unknown keys are free-form.",
+      "required": [
+        "name"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Plugin identifier registered by microCI, e.g. docmd, clang-tidy or git_deploy. See #/$defs/plugins for the known set."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "skip"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/skip"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "bash"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/bash"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "asciidoc"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/asciidoc"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "docmd"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/docmd"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "doxygen"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/doxygen"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "beamer"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/beamer"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "plantuml"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/plantuml"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "pikchr"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/pikchr"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "mermaid"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/mermaid"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "git_deploy"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/git_deploy"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "git_publish"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/git_publish"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "mkdocs_material"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/mkdocs_material"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "cppcheck"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/cppcheck"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "cpp"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/cpp"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "clang-tidy"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/clang-tidy"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "clang-format"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/clang-format"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "vhdl-format"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/vhdl-format"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "golang"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/golang"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "npm"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/npm"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "fetch"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/fetch"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "minio"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/minio"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "jfrog"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/jfrog"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "flawfinder"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/flawfinder"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "docker_build"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/docker_build"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "pandoc"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/pandoc"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "template"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/template"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "raspberry_pico"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/raspberry_pico"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "unsafe"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/plugins/unsafe"
+          }
+        }
+      ]
+    },
+    "plugins": {
+      "skip": {
+        "type": "object",
+        "description": "No-op step; microCI prints that the step does nothing.",
+        "additionalProperties": true,
+        "properties": {
+          "bash": {
+            "type": "string",
+            "description": "Optional shell commands (the skip plugin records them but does not execute them)."
+          }
+        }
+      },
+      "bash": {
+        "type": "object",
+        "description": "Run commands in a bash (or sh) shell inside the container.",
+        "additionalProperties": true,
+        "anyOf": [
+          {
+            "required": [
+              "bash"
+            ]
+          },
+          {
+            "required": [
+              "sh"
+            ]
+          }
+        ],
+        "properties": {
+          "bash": {
+            "type": "string",
+            "description": "Bash script; one command per line, lines starting with # are ignored."
+          },
+          "sh": {
+            "type": "string",
+            "description": "POSIX sh script; one command per line, lines starting with # are ignored."
+          },
+          "options": {
+            "$ref": "#/$defs/stringList",
+            "description": "Extra options passed to the shell, e.g. [\"-x\"]."
+          }
+        }
+      },
+      "asciidoc": {
+        "type": "object",
+        "description": "Convert AsciiDoc sources with asciidoctor.",
+        "additionalProperties": true,
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/stringList",
+            "description": "Input .adoc files."
+          },
+          "output": {
+            "type": "string",
+            "description": "Output file name."
+          },
+          "output_format": {
+            "type": "string",
+            "description": "Asciidoctor backend/format, e.g. html or pdf."
+          },
+          "destination_dir": {
+            "type": "string",
+            "description": "Directory receiving the generated files."
+          }
+        }
+      },
+      "docmd": {
+        "type": "object",
+        "description": "Generate documentation from source code with docmd.",
+        "additionalProperties": true,
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Triples of [language, input file, output file], e.g. [['yaml', 'src/api.yml', 'docs/api.md']].",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            }
+          },
+          "toc": {
+            "type": "boolean",
+            "description": "Emit a table of contents."
+          },
+          "details": {
+            "type": "boolean",
+            "description": "Emit <details> blocks."
+          },
+          "show_source": {
+            "type": "boolean",
+            "description": "Show the source code in the output."
+          },
+          "show_banner": {
+            "type": "boolean",
+            "description": "Show the banner in the output."
+          },
+          "show_details": {
+            "type": "boolean",
+            "description": "Show the details section (legacy alias of details)."
+          }
+        }
+      },
+      "doxygen": {
+        "type": "object",
+        "description": "Generate API documentation with Doxygen.",
+        "additionalProperties": true,
+        "properties": {
+          "doxyfile": {
+            "type": "string",
+            "description": "Doxygen configuration file (default: ./Doxyfile; generated when missing)."
+          },
+          "output_dir": {
+            "type": "string",
+            "description": "Output directory (default: doxygen)."
+          },
+          "html": {
+            "type": "object",
+            "description": "HTML output customization.",
+            "additionalProperties": true,
+            "properties": {
+              "header": {
+                "type": "string",
+                "description": "HTML_HEADER file path."
+              },
+              "footer": {
+                "type": "string",
+                "description": "HTML_FOOTER file path."
+              },
+              "stylesheet": {
+                "type": "string",
+                "description": "HTML_EXTRA_STYLESHEET file path."
+              }
+            }
+          }
+        }
+      },
+      "beamer": {
+        "type": "object",
+        "description": "Render Markdown slides to a Beamer PDF.",
+        "additionalProperties": true,
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "$ref": "#/$defs/stringList",
+            "description": "Input Markdown files (required by microCI)."
+          },
+          "lang": {
+            "type": "string",
+            "description": "Document language (default: pt-BR)."
+          },
+          "date": {
+            "type": "string",
+            "description": "Date shown on the title slide."
+          },
+          "institute": {
+            "type": "string",
+            "description": "Institution shown on the title slide."
+          },
+          "title": {
+            "type": "string",
+            "description": "Presentation title."
+          },
+          "subtitle": {
+            "type": "string",
+            "description": "Presentation subtitle."
+          },
+          "subject": {
+            "type": "string",
+            "description": "PDF subject metadata."
+          },
+          "slide-level": {
+            "type": "string",
+            "description": "Pandoc slide level (default: 2)."
+          },
+          "aspectratio": {
+            "description": "Beamer aspect ratio (e.g. 169 for 16:9).",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "theme": {
+            "type": "string",
+            "description": "Beamer theme; STR enables the stripped header includes (default: default)."
+          },
+          "output": {
+            "type": "string",
+            "description": "Output PDF file (default: output.pdf)."
+          },
+          "natbib": {
+            "type": "boolean",
+            "description": "Use natbib for citations."
+          },
+          "author": {
+            "description": "Author(s) of the presentation.",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/stringList"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "colortheme": {
+            "type": "string"
+          },
+          "fonttheme": {
+            "type": "string"
+          },
+          "header-includes": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/stringList"
+              }
+            ],
+            "description": "LaTeX lines prepended to the Beamer header."
+          },
+          "keywords": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/stringList"
+              }
+            ],
+            "description": "Pandoc keywords."
+          }
+        }
+      },
+      "plantuml": {
+        "type": "object",
+        "description": "Render PlantUML diagrams.",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "$ref": "#/$defs/stringList",
+            "description": "Input .uml/.puml/.plantuml files."
+          },
+          "options": {
+            "$ref": "#/$defs/stringList",
+            "description": "Extra PlantUML options."
+          },
+          "type": {
+            "type": "string",
+            "description": "Output image type (default: png)."
+          },
+          "output_folder": {
+            "type": "string",
+            "description": "Folder receiving the rendered images."
+          },
+          "config": {
+            "type": "string",
+            "description": "PlantUML configuration file."
+          }
+        }
+      },
+      "pikchr": {
+        "type": "object",
+        "description": "Render pikchr diagrams.",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "$ref": "#/$defs/stringList",
+            "description": "Input .pkp/.pikchr files."
+          },
+          "type": {
+            "type": "string",
+            "description": "Output image type (default: svg)."
+          },
+          "output_folder": {
+            "type": "string",
+            "description": "Folder receiving the rendered images."
+          }
+        }
+      },
+      "mermaid": {
+        "type": "object",
+        "description": "Render Mermaid diagrams with mermaid-cli.",
+        "additionalProperties": true,
+        "properties": {
+          "inputs": {
+            "$ref": "#/$defs/stringList",
+            "description": "Input .mmd files."
+          },
+          "options": {
+            "description": "Extra mmdc options.",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/stringList"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "output_format": {
+            "type": "string",
+            "description": "Output image format, e.g. png or svg."
+          },
+          "output_folder": {
+            "type": "string",
+            "description": "Folder receiving the rendered images."
+          }
+        }
+      },
+      "git_deploy": {
+        "type": "object",
+        "description": "Deploy the workspace to a Git remote.",
+        "additionalProperties": true,
+        "required": [
+          "repo",
+          "git_dir",
+          "work_tree"
+        ],
+        "properties": {
+          "repo": {
+            "type": "string",
+            "description": "Repository URL to deploy to (required)."
+          },
+          "git_dir": {
+            "type": "string",
+            "description": "Git directory to use (required)."
+          },
+          "work_tree": {
+            "type": "string",
+            "description": "Work tree to push (required)."
+          },
+          "clean": {
+            "type": "boolean",
+            "description": "Clean the work tree before pushing."
+          }
+        }
+      },
+      "git_publish": {
+        "type": "object",
+        "description": "Publish a directory (e.g. a site) to a Git branch.",
+        "additionalProperties": true,
+        "required": [
+          "git_url"
+        ],
+        "properties": {
+          "git_url": {
+            "type": "string",
+            "description": "Repository URL to publish to (required)."
+          },
+          "copy_from": {
+            "type": "string",
+            "description": "Directory to publish (default: site)."
+          },
+          "copy_to": {
+            "type": "string",
+            "description": "Temporary deployment directory (default: /tmp/microci_deploy)."
+          },
+          "clean_before": {
+            "type": "boolean",
+            "description": "Clean the temporary directory before copying (default: true)."
+          },
+          "branch": {
+            "type": "string",
+            "description": "Branch to publish (default: main)."
+          }
+        }
+      },
+      "mkdocs_material": {
+        "type": "object",
+        "description": "Serve or build an MkDocs Material site.",
+        "additionalProperties": true,
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "MkDocs action, e.g. serve or build."
+          },
+          "port": {
+            "description": "Local port used by the mkdocs server action.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          }
+        }
+      },
+      "cppcheck": {
+        "type": "object",
+        "description": "Run cppcheck static analysis.",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "$ref": "#/$defs/stringList",
+            "description": "Source files or directories to check."
+          },
+          "options": {
+            "description": "Extra cppcheck options.",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/stringList"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "include": {
+            "$ref": "#/$defs/stringList",
+            "description": "Include paths (-I)."
+          },
+          "platform": {
+            "type": "string",
+            "description": "cppcheck platform, e.g. native or unix64-bit."
+          },
+          "std": {
+            "type": "string",
+            "description": "C/C++ standard, e.g. c++17."
+          }
+        }
+      },
+      "cpp": {
+        "type": "object",
+        "description": "Compile C/C++ sources with a bash (or sh) script.",
+        "additionalProperties": true,
+        "anyOf": [
+          {
+            "required": [
+              "bash"
+            ]
+          },
+          {
+            "required": [
+              "sh"
+            ]
+          }
+        ],
+        "properties": {
+          "bash": {
+            "type": "string",
+            "description": "Bash build script."
+          },
+          "sh": {
+            "type": "string",
+            "description": "POSIX sh build script."
+          }
+        }
+      },
+      "clang-tidy": {
+        "type": "object",
+        "description": "Run clang-tidy static analysis.",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "$ref": "#/$defs/stringList",
+            "description": "Source files to check."
+          },
+          "checks": {
+            "$ref": "#/$defs/stringList",
+            "description": "Checks to enable, e.g. [\"-*\", \"modernize-*\"]."
+          },
+          "options": {
+            "description": "Extra clang-tidy options.",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/stringList"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "include": {
+            "$ref": "#/$defs/stringList",
+            "description": "Include paths."
+          },
+          "system_include": {
+            "$ref": "#/$defs/stringList",
+            "description": "System include paths."
+          },
+          "fix": {
+            "type": "boolean",
+            "description": "Apply fixes in place (default: false)."
+          }
+        }
+      },
+      "clang-format": {
+        "type": "object",
+        "description": "Format C/C++ sources with clang-format.",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "$ref": "#/$defs/stringList",
+            "description": "Source files or directories to format."
+          }
+        }
+      },
+      "vhdl-format": {
+        "type": "object",
+        "description": "Format VHDL sources.",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "$ref": "#/$defs/stringList",
+            "description": "VHDL files or directories to format."
+          },
+          "uppercase": {
+            "type": "boolean",
+            "description": "Uppercase keywords (default: false)."
+          }
+        }
+      },
+      "golang": {
+        "type": "object",
+        "description": "Run Go tasks with a bash (or sh) script.",
+        "additionalProperties": true,
+        "anyOf": [
+          {
+            "required": [
+              "bash"
+            ]
+          },
+          {
+            "required": [
+              "sh"
+            ]
+          }
+        ],
+        "properties": {
+          "bash": {
+            "type": "string",
+            "description": "Bash build/test script."
+          },
+          "sh": {
+            "type": "string",
+            "description": "POSIX sh build/test script."
+          }
+        }
+      },
+      "fetch": {
+        "type": "object",
+        "description": "Fetch external dependencies into the workspace.",
+        "additionalProperties": true,
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "Default target directory (default: external/include)."
+          },
+          "items": {
+            "type": "array",
+            "description": "Fetch items; each item uses exactly one of github, git_archive or url.",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "tag": {
+                  "type": "string",
+                  "description": "Git tag/branch (default: master)."
+                },
+                "target": {
+                  "type": "string",
+                  "description": "Target directory for this item; defaults to the plugin target."
+                },
+                "github": {
+                  "type": "string",
+                  "description": "GitHub repository, e.g. user/repo."
+                },
+                "git_archive": {
+                  "type": "string",
+                  "description": "Git archive URL."
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Plain download URL."
+                },
+                "offline": {
+                  "type": "string",
+                  "description": "Local path or file:// URL used instead of the network."
+                },
+                "files": {
+                  "$ref": "#/$defs/stringList",
+                  "description": "Files to extract from the archive."
+                },
+                "strip-components": {
+                  "type": "integer",
+                  "description": "tar --strip-components value."
+                },
+                "token": {
+                  "type": "string",
+                  "description": "Access token for GitHub downloads."
+                }
+              }
+            }
+          }
+        }
+      },
+      "minio": {
+        "type": "object",
+        "description": "Run Minio client (mc) tasks with a bash (or sh) script.",
+        "additionalProperties": true,
+        "anyOf": [
+          {
+            "required": [
+              "bash"
+            ]
+          },
+          {
+            "required": [
+              "sh"
+            ]
+          }
+        ],
+        "properties": {
+          "bash": {
+            "type": "string",
+            "description": "Bash script using the mc client."
+          },
+          "sh": {
+            "type": "string",
+            "description": "POSIX sh script using the mc client."
+          }
+        }
+      },
+      "jfrog": {
+        "type": "object",
+        "description": "Run JFrog CLI tasks with a bash (or sh) script.",
+        "additionalProperties": true,
+        "anyOf": [
+          {
+            "required": [
+              "bash"
+            ]
+          },
+          {
+            "required": [
+              "sh"
+            ]
+          }
+        ],
+        "properties": {
+          "bash": {
+            "type": "string",
+            "description": "Bash script using the JFrog CLI."
+          },
+          "sh": {
+            "type": "string",
+            "description": "POSIX sh script using the JFrog CLI."
+          }
+        }
+      },
+      "flawfinder": {
+        "type": "object",
+        "description": "Run flawfinder security scan.",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "$ref": "#/$defs/stringList",
+            "description": "Source files or directories to scan."
+          }
+        }
+      },
+      "docker_build": {
+        "type": "object",
+        "description": "Build and optionally push a Docker image.",
+        "additionalProperties": true,
+        "properties": {
+          "folder": {
+            "type": "string",
+            "description": "Build context folder (default: dockerfiles)."
+          },
+          "dockerfile": {
+            "type": "string",
+            "description": "Dockerfile name (default: Dockerfile)."
+          },
+          "target": {
+            "type": "string",
+            "description": "Image name (default: my_image)."
+          },
+          "version": {
+            "description": "Image version tag.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "is_latest": {
+            "type": "boolean",
+            "description": "Also tag the image as latest (default: false)."
+          },
+          "push": {
+            "type": "boolean",
+            "description": "Push the image after building (default: false)."
+          }
+        }
+      },
+      "pandoc": {
+        "type": "object",
+        "description": "Convert documents with pandoc.",
+        "additionalProperties": true,
+        "properties": {
+          "inputs": {
+            "$ref": "#/$defs/stringList",
+            "description": "Input files."
+          },
+          "output": {
+            "type": "string",
+            "description": "Output file."
+          },
+          "base_path": {
+            "type": "string",
+            "description": "Base path for relative resources."
+          },
+          "options": {
+            "$ref": "#/$defs/stringList",
+            "description": "Extra pandoc options."
+          }
+        }
+      },
+      "template": {
+        "type": "object",
+        "description": "Render templates with docmd's template mode.",
+        "additionalProperties": true,
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Triples of [data file, input template, output file].",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            }
+          }
+        }
+      },
+      "raspberry_pico": {
+        "type": "object",
+        "description": "Flash and test a Raspberry Pico board.",
+        "additionalProperties": true,
+        "anyOf": [
+          {
+            "required": [
+              "bash"
+            ]
+          },
+          {
+            "required": [
+              "sh"
+            ]
+          }
+        ],
+        "properties": {
+          "bash": {
+            "type": "string",
+            "description": "Bash script running on the host tools."
+          },
+          "sh": {
+            "type": "string",
+            "description": "POSIX sh script running on the host tools."
+          },
+          "board": {
+            "type": "string",
+            "description": "Board identifier, e.g. pico or pico_w."
+          }
+        }
+      },
+      "unsafe": {
+        "type": "object",
+        "description": "Run a step with host access after verifying required commands/files exist.",
+        "additionalProperties": true,
+        "anyOf": [
+          {
+            "required": [
+              "bash"
+            ]
+          },
+          {
+            "required": [
+              "sh"
+            ]
+          }
+        ],
+        "properties": {
+          "bash": {
+            "type": "string",
+            "description": "Bash script."
+          },
+          "sh": {
+            "type": "string",
+            "description": "POSIX sh script."
+          },
+          "required": {
+            "type": "object",
+            "description": "Preconditions checked before the step runs.",
+            "additionalProperties": true,
+            "properties": {
+              "commands": {
+                "$ref": "#/$defs/stringList",
+                "description": "Commands that must be available."
+              },
+              "files": {
+                "$ref": "#/$defs/stringList",
+                "description": "Files that must exist."
+              }
+            }
+          }
+        }
+      },
+      "npm": {
+        "type": "object",
+        "properties": {
+          "bash": {
+            "type": "string",
+            "description": "Shell commands executed inside the npm container."
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  }
+}
