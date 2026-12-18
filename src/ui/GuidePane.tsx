@@ -11,7 +11,9 @@
 import { useMemo } from 'react';
 
 import type { PipelineDocument } from '../engine/index.js';
+import type { EditorMode } from '../storage/configuration.js';
 import { getPluginHelp } from '@/help/plugin-docs.js';
+import { GuideModeSection } from './GuideModeSection.js';
 import overviewHtml from '@/help/overview.html?raw';
 
 export function escapeHtml(value: string): string {
@@ -71,15 +73,17 @@ documentation for its options.</p>${overviewHtml}`;
 export interface GuidePaneProps {
   document: PipelineDocument | null;
   selectedStep: number | null;
+  /** Which mode the app runs in; the toolbar-buttons table names it. */
+  mode?: EditorMode;
 }
 
-export function GuidePane({ document: doc, selectedStep }: GuidePaneProps) {
+export function GuidePane({ document: doc, selectedStep, mode = 'standalone' }: GuidePaneProps) {
   const html = useMemo(() => buildGuideHtml(doc, selectedStep), [doc, selectedStep]);
   return (
-    <div
-      className="guide-content min-w-0"
-      // Trusted content: bundled upstream fragments + escaped user strings.
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
+    <div className="guide-content min-w-0">
+      {/* Trusted content: bundled upstream fragments + escaped user strings. */}
+      <div dangerouslySetInnerHTML={{ __html: html }} />
+      <GuideModeSection mode={mode} />
+    </div>
   );
 }

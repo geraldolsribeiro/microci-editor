@@ -17,36 +17,9 @@ pipeline file on disk, with revision-conflict protection: if the file
 changed elsewhere, the editor asks before overwriting. Use it for day-to-day
 editing of the pipeline of the project microCI is running.</li>
 </ul>
-<p>Some toolbar buttons are mode-specific:</p>
-<table>
-<thead>
-<tr><th>Glyph</th><th>Button</th><th>Enabled in</th></tr>
-</thead>
-<tbody>
-<tr>
-<td><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path><path d="M9 15h6"></path><path d="M12 18v-6"></path></svg></td>
-<td><strong>New</strong> — start a fresh configuration</td>
-<td>Standalone only</td>
-</tr>
-<tr>
-<td><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"></path></svg></td>
-<td><strong>Open</strong> — open a configuration from disk</td>
-<td>Standalone only</td>
-</tr>
-<tr>
-<td><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m17 8-5-5-5 5"></path><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path></svg></td>
-<td><strong>Import YAML file</strong> — bring a YAML file in as the draft</td>
-<td>Standalone only</td>
-</tr>
-<tr>
-<td><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"></path><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"></path><path d="M7 3v4a1 1 0 0 0 1 1h7"></path></svg></td>
-<td><strong>Save</strong> — store the current configuration (embedded mode writes to the pipeline file on disk; standalone mode only stores the browser draft)</td>
-<td>Both modes</td>
-</tr>
-</tbody>
-</table>
-<p>(Embedded mode is always tied to the project file, which is why the local
-file actions are disabled there.)</p>
+<p>The table below lists every toolbar button and the mode where it is
+enabled. Embedded mode is always tied to the project file, which is why the
+local file actions are disabled there.</p>
 <h2 id="panes">The three panes</h2>
 <ul>
 <li><strong>Pipeline navigation</strong> (left): lists the steps. Selecting a step scrolls
