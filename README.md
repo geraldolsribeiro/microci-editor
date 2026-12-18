@@ -33,37 +33,23 @@ anchors, aliases, quoting style, or unknown fields**.
 The toolbar buttons, what each one does, and in which deployment mode it
 is enabled:
 
-```
-┌─────┬─────────────────────────────────────────────────────────────────────────────┬────────────┐
-│ Cmd │ Command description                                                         │ Mode       │
-├─────┼─────────────────────────────────────────────────────────────────────────────┼────────────┤
-│ 📄  │ New — Start a fresh configuration                                           │ Standalone │
-├─────┼─────────────────────────────────────────────────────────────────────────────┼────────────┤
-│ 📂  │ Open — Open a configuration from disk                                       │ Standalone │
-├─────┼─────────────────────────────────────────────────────────────────────────────┼────────────┤
-│ 📤  │ Import YAML file — Bring a YAML file in as the current document             │ Standalone │
-├─────┼─────────────────────────────────────────────────────────────────────────────┼────────────┤
-│ 💾  │ Save — Write the current configuration to the project pipeline file on disk │ Embedded   │
-├─────┼─────────────────────────────────────────────────────────────────────────────┼────────────┤
-│ 💾  │ Save — Store the current configuration as a draft in the browser            │ Standalone │
-├─────┼─────────────────────────────────────────────────────────────────────────────┼────────────┤
-│ 📥  │ Download YAML — Download the current pipeline as a YAML file                │ Both modes │
-├─────┼─────────────────────────────────────────────────────────────────────────────┼────────────┤
-│ 🔄  │ Reload from storage — Discard unsaved changes and reload from storage       │ Both modes │
-├─────┼─────────────────────────────────────────────────────────────────────────────┼────────────┤
-│ ↩️  │ Undo — Undo the last edit                                                   │ Both modes │
-├─────┼─────────────────────────────────────────────────────────────────────────────┼────────────┤
-│ ↪️  │ Redo — Redo the last undone edit                                            │ Both modes │
-├─────┼─────────────────────────────────────────────────────────────────────────────┼────────────┤
-│ 📋  │ Copy YAML — Copy the current YAML to the clipboard                          │ Both modes │
-├─────┼─────────────────────────────────────────────────────────────────────────────┼────────────┤
-│ ⚙️  │ Settings — Open the editor settings                                         │ Both modes │
-└─────┴─────────────────────────────────────────────────────────────────────────────┴────────────┘
-```
+|      | Action              | Description                                                          | Mode       |
+| :--: | ------------------- | -------------------------------------------------------------------- | ---------- |
+| 📄   | New                 | Start a fresh configuration                                          | Standalone |
+| 📂   | Open                | Open a configuration from disk                                       | Standalone |
+| 📤   | Import YAML file    | Bring a YAML file in as the current document                         | Standalone |
+| 💾   | Save                | Write the current configuration to the project pipeline file on disk | Embedded   |
+| 💾   | Save                | Store the current configuration as a draft in the browser            | Standalone |
+| 📥   | Download YAML       | Download the current pipeline as a YAML file                         | Both modes |
+| 🔄   | Reload from storage | Discard unsaved changes and reload from storage                      | Both modes |
+| ↩️   | Undo                | Undo the last edit                                                   | Both modes |
+| ↪️   | Redo                | Redo the last undone edit                                            | Both modes |
+| 📋   | Copy YAML           | Copy the current YAML to the clipboard                               | Both modes |
+| ⚙️   | Settings            | Open the editor settings                                             | Both modes |
 
-The `Cmd` column shows representative glyphs; the real toolbar renders the
-same actions as [lucide](https://lucide.dev) icons. The same table is
-rendered inside the app on the guide pane's home page.
+The glyphs are representative; the real toolbar renders the same actions
+as [lucide](https://lucide.dev) icons. The same table is rendered inside
+the app on the guide pane's home page.
 
 ## Status
 
