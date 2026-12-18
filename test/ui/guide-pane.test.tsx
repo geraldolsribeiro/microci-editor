@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 
 import { PipelineDocumentImpl, type PipelineDocument } from '@/engine/index.js';
 import { buildGuideHtml, escapeHtml, GuidePane } from '@/ui/GuidePane.js';
@@ -67,6 +67,36 @@ describe('<GuidePane />', () => {
     const { container } = render(<GuidePane document={doc} selectedStep={0} />);
     expect(container.querySelector('img')).toBeNull();
     expect(container.textContent).toContain('<img src=x onerror=alert(1)>');
+  });
+
+  it('lists every toolbar button with its mode', () => {
+    const { container } = render(<GuidePane document={parse(SOURCE)} selectedStep={null} />);
+    expect(screen.getByRole('heading', { name: 'Toolbar buttons and modes' })).toBeInTheDocument();
+    // One header row plus one row per toolbar button.
+    const table = container.querySelector('section table');
+    expect(table).not.toBeNull();
+    expect(table?.querySelectorAll('tbody tr')).toHaveLength(10);
+    const scope = within(table as HTMLElement);
+    for (const name of ['Import YAML file', 'Download YAML', 'Reload from storage', 'Copy YAML']) {
+      expect(scope.getByText(name)).toBeInTheDocument();
+    }
+    expect(scope.getByText('Command description')).toBeInTheDocument();
+    // The icon column has an empty header so it hugs the glyph width.
+    expect(scope.getAllByRole('columnheader')[0]).toHaveTextContent('');
+    expect(scope.getAllByText('Standalone only')).toHaveLength(3);
+  });
+
+  it('names the current mode', () => {
+    const { container, rerender } = render(
+      <GuidePane document={parse(SOURCE)} selectedStep={null} mode="standalone" />,
+    );
+    expect(container.querySelector('section')?.textContent).toContain(
+      'Current mode: standalone',
+    );
+    rerender(<GuidePane document={parse(SOURCE)} selectedStep={null} mode="embedded" />);
+    expect(container.querySelector('section')?.textContent).toContain(
+      'Current mode: embedded',
+    );
   });
 });
 

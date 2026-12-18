@@ -489,7 +489,7 @@ export function App() {
             // scrollable-region-focusable).
             tabIndex={0}
           >
-            <GuidePane document={document} selectedStep={selectedStep} />
+            <GuidePane document={document} selectedStep={selectedStep} mode={editorMode} />
             <DiagnosticsPanel
               parseError={state.parseError}
               issues={issues}
