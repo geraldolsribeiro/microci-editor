@@ -4,11 +4,14 @@
 
 | Command | Result |
 | --- | --- |
-| `make dev` | Vite dev server with the API v1 mock (`mock/vite-plugin-mock-api.ts`, `apply: 'serve'`). |
+| `make run` | Vite dev server with the API v1 mock (`mock/vite-plugin-mock-api.ts`, `apply: 'serve'`) — standalone (editor-only) mode. |
 | `make check` | `typecheck` + `lint` + unit tests (Vitest). |
 | `make dist` | `compile-schema` → `tsc --noEmit` → `vite build` → `scripts/package-artifact.mjs`. |
 | `make verify` | `scripts/verify-artifact.mjs` — asserts the artifact is self-contained. |
-| `make e2e` | Playwright suites (smoke, embedded, artifact, accessibility). |
+| `make e2e` | Playwright suites (smoke, embedded, artifact, accessibility, dev-server). |
+| `make dev-server-build` | Compile the C++ dev reference server (`dev/server/main.cpp`). |
+| `make dev-server` | Serve `dist/editor.html` + the API v1 contract from a file on disk (`PORT=…` to change; default 10000). |
+| `make dev-server-test` | Playwright scenarios against the dev reference server (needs `make dist` + `make dev-server-build`). |
 
 CI runs the full sequence: `npm ci && npm run build && npm run verify:artifact
 && npm run e2e`.
@@ -47,8 +50,8 @@ settings (e.g. draft persistence) live in `src/storage/settings.ts`.
 Serve the artifact from the microCI server (or reference the deployed file)
 so the app and the [API v1](./editor-api-v1.md) share an origin:
 
-1. The server opens the editor in an iframe with `#token=…&embedded=1` in the
-   URL.
+1. The server opens the editor in an iframe with `#mode=embedded&token=…` in
+   the URL.
 2. `src/api/bootstrap.ts` moves the token from the fragment to
    `sessionStorage` and rewrites the URL to remove it (history replacement),
    so the token never appears in localStorage, logs, or referrers.
@@ -59,6 +62,28 @@ so the app and the [API v1](./editor-api-v1.md) share an origin:
 4. Embedded mode disables local persistence: no drafts, no autosave to
    storage, "New"/"Open"/"Import" disabled; saves are `PUT` calls with
    optimistic concurrency (revision + ETag) and an explicit conflict flow.
+   Saving happens **only on explicit user action** — the toolbar Save
+   button or Ctrl/Cmd+S; there is no autosave or unload-save in embedded
+   mode.
+
+## Local development with the backend
+
+`make run` mocks the API; to exercise the real round-trip (load a file from
+disk, edit, save it back, conflict on external edits), run the C++
+reference server on the built artifact:
+
+```sh
+make dist          # the server serves dist/editor.html
+make dev-server    # builds + serves http://127.0.0.1:10000
+```
+
+The server reads and writes `dev/server/scratch.microCI.yml` (seeded from
+the default sample on first run), writes a `.bak` before every save, and
+injects the session token into the served page — a plain visit to the URL
+boots in embedded mode. `make dev-server-test` runs the same contract as
+Playwright scenarios against a temp copy. See
+[dev/server/README.md](../dev/server/README.md) for flags, endpoints and
+the porting checklist for the microCI project.
 
 ## Schema updates
 
