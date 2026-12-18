@@ -301,6 +301,13 @@
   font-weight: 600;
 }
 
+/* Inline glyph icons inside help fragments (e.g. the mode table in the
+   overview) sit on the text baseline instead of the cell box. */
+.guide-content td svg {
+  display: inline-block;
+  vertical-align: middle;
+}
+
 .guide-content img {
   max-width: 100%;
 }
