@@ -6,5 +6,5 @@
 # pipelines (see the folder README); they must not be hand-edited, so they
 # are excluded from the spell check.
 [files]
-extend-exclude = ["test/fixtures/microci-real/**"]
+extend-exclude = ["test/fixtures/microci-real/**", "dev/server/httplib.h"]
 
