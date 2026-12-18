@@ -153,6 +153,29 @@ test('saving updates the file on disk and advances the revision', async ({ page 
   expect(after.revision).not.toBe(before.revision);
 });
 
+test('repeated saves go through without a false conflict', async ({ page }) => {
+  await page.goto(BASE);
+  await waitForLoaded(page);
+
+  const countStep = () => readFileSync(configPath, 'utf8').split(STEP_NAME).length - 1;
+  const before = countStep();
+
+  // First edit + save, then a second edit + save: the server must accept
+  // both (the client has to send the revision returned by the first save).
+  await addBashStep(page);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(saveState(page)).toHaveText('Saved');
+
+  await addBashStep(page);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(saveState(page)).toHaveText('Saved');
+
+  await expect(
+    page.getByRole('heading', { name: /changed/ }),
+  ).toBeHidden();
+  expect(countStep()).toBe(before + 2);
+});
+
 test('an external edit to the file surfaces as a 412 conflict', async ({ page }) => {
   await page.goto(BASE);
   await waitForLoaded(page);

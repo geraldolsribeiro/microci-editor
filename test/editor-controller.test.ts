@@ -263,6 +263,36 @@ describe('EditorController save pipeline', () => {
     expect(storage.saves).toHaveLength(0);
   });
 
+  it('sends the updated revision on the next save (no false 412 after a save)', async () => {
+    const storage = new FakeStorage();
+    // Emulates the server: rejects any save whose revision is stale.
+    let serverCount = 0;
+    storage.config = { ...BASE, revision: 'server-0' };
+    storage.saveImpl = (config) => {
+      if (config.revision !== `server-${serverCount}`) {
+        throw new RevisionConflictError({
+          serverRevision: `server-${serverCount}`,
+          serverSource: BASE.source,
+        });
+      }
+      serverCount += 1;
+      return Promise.resolve({ revision: `server-${serverCount}` });
+    };
+    const controller = new EditorController(storage);
+    await controller.init();
+
+    controller.setSource('steps:\n  - name: one\n');
+    expect(await controller.save()).toBe(true);
+    expect(state(controller).conflict).toBeNull();
+
+    controller.setSource('steps:\n  - name: one\n  - name: two\n');
+    expect(await controller.save()).toBe(true);
+    expect(state(controller).conflict).toBeNull();
+    expect(storage.saves).toHaveLength(2);
+    expect(storage.saves[1]?.revision).toBe('server-1');
+    expect(state(controller).revision).toBe('server-2');
+  });
+
   it('guards against concurrent saves', async () => {
     const { controller } = makeController();
     await controller.init();
@@ -309,6 +339,39 @@ describe('EditorController revision conflicts (412)', () => {
     });
     expect(s.actionError).toBeNull();
     expect(s.dirty).toBe(true);
+  });
+
+  it('keep-local acknowledges the server revision so the next save goes through', async () => {
+    const storage = new FakeStorage();
+    let sawConflict = false;
+    storage.saveImpl = (config) => {
+      if (!sawConflict) {
+        sawConflict = true;
+        throw new RevisionConflictError({
+          serverRevision: 'server-rev',
+          serverSource: 'theirs: true\n',
+        });
+      }
+      if (config.revision !== 'server-rev') {
+        throw new RevisionConflictError({
+          serverRevision: 'server-rev',
+          serverSource: 'theirs: true\n',
+        });
+      }
+      return Promise.resolve({ revision: 'server-rev-2' });
+    };
+    const controller = new EditorController(storage);
+    await controller.init();
+    controller.setSource('mine: true\n');
+    await controller.save();
+    expect(state(controller).conflict).not.toBeNull();
+
+    controller.resolveConflict('keep-local');
+    expect(await controller.save()).toBe(true);
+    expect(state(controller).conflict).toBeNull();
+    expect(storage.saves).toHaveLength(2);
+    expect(storage.saves[1]?.revision).toBe('server-rev');
+    expect(state(controller).revision).toBe('server-rev-2');
   });
 
   it('reload-server adopts the server source and clears dirty', async () => {
