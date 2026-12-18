@@ -80,8 +80,9 @@ describe('<GuidePane />', () => {
     for (const name of ['Import YAML file', 'Download YAML', 'Reload from storage', 'Copy YAML']) {
       expect(scope.getByText(name)).toBeInTheDocument();
     }
-    expect(scope.getByText('Cmd')).toBeInTheDocument();
     expect(scope.getByText('Command description')).toBeInTheDocument();
+    // The icon column has an empty header so it hugs the glyph width.
+    expect(scope.getAllByRole('columnheader')[0]).toHaveTextContent('');
     expect(scope.getAllByText('Standalone only')).toHaveLength(3);
   });
 

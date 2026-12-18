@@ -107,7 +107,8 @@ export function GuideModeSection({ mode }: { mode: EditorMode }) {
       <table>
         <thead>
           <tr>
-            <th>Cmd</th>
+            {/* Empty header: the column exists only to show the icon. */}
+            <th aria-label="Icon" />
             <th>Command description</th>
             <th>Mode</th>
           </tr>
