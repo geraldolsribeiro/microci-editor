@@ -128,13 +128,12 @@ make e2e           # playwright suites (first run: npx playwright install chromi
 `make run` exercises the **standalone (editor-only) mode**: the mock API
 plugin stands in for the server and user data lives in `localStorage`.
 To exercise the **server-coupled mode** — the real backend round-trip
-against a file on disk — build the artifact and run the C++ reference
-server instead:
+against a file on disk — run the C++ reference server, which rebuilds the
+artifact first so you always serve the latest version:
 
 ```sh
-make dist                        # the server serves dist/editor.html
-make dev-server                  # http://127.0.0.1:10000 (PORT=… to change)
-make dev-server-test             # e2e scenarios against the same binary
+make dev-server                  # rebuilds dist/editor.html, serves http://127.0.0.1:10000 (PORT=… to change)
+make dev-server-test             # e2e scenarios against the same binary (also rebuilds first)
 ```
 
 The server seeds `dev/server/scratch.microCI.yml` from the default sample

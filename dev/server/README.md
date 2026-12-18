@@ -21,9 +21,8 @@ deployment scenario, so:
 ## Usage
 
 ```bash
-make dev-server-build          # g++ -std=c++17 -pthread → dev/server/build/
-make dist                      # build the single-file editor (dist/editor.html)
-make dev-server                # serve dist/editor.html + API on :10000
+make dev-server                # rebuild the artifact (dist) + the binary,
+                               # then serve dist/editor.html + API on :10000
 make dev-server PORT=18000     # any port
 make dev-server-test           # run e2e/dev-server.spec.ts against it
 ```

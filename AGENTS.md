@@ -109,8 +109,9 @@ make run     # Vite dev server with the API v1 mock (standalone mode)
 make dist    # compile schema → tsc → vite build → dist/editor.html
 make verify  # assert the artifact is a single self-contained editor.html
 make e2e     # Playwright suites
-make dev-server         # C++ reference server (backend-enabled mode) on :10000
-make dev-server-test    # e2e scenarios against it (needs make dist)
+make dev-server         # rebuild the artifact, then run the C++ reference
+                        # server (backend-enabled mode) on :10000
+make dev-server-test    # e2e scenarios against it (also rebuilds first)
 ```
 
 (Check `package.json` scripts and the Makefile as the source of truth; keep

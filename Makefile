@@ -69,12 +69,11 @@ dev-server-build: ## Build the dev reference server (dev/server/main.cpp)
 	mkdir -p dev/server/build
 	g++ -std=c++17 -Wall -Wextra -O2 -pthread -o $(DEV_SERVER_BIN) dev/server/main.cpp
 
-dev-server: dev-server-build ## Run the dev reference server (PORT=… to change the port)
-	@test -f dist/editor.html || { echo "dist/editor.html missing — run 'make dist' first"; exit 1; }
+dev-server: dist dev-server-build ## Rebuild the artifact, then run the dev reference server (PORT=… to change the port)
 	@test -f $(DEV_SERVER_CONFIG) || cp src/samples/microci.yml $(DEV_SERVER_CONFIG)
 	$(DEV_SERVER_BIN) --port $(PORT) --config $(DEV_SERVER_CONFIG) --html dist/editor.html
 
-dev-server-test: dev-server-build ## Run the e2e suite against the dev reference server (needs `make dist`)
+dev-server-test: dist dev-server-build ## Run the e2e suite against the dev reference server
 	npx playwright test e2e/dev-server.spec.ts
 
 clean: ## Remove the dist/ output

@@ -10,8 +10,8 @@
 | `make verify` | `scripts/verify-artifact.mjs` — asserts the artifact is self-contained. |
 | `make e2e` | Playwright suites (smoke, embedded, artifact, accessibility, dev-server). |
 | `make dev-server-build` | Compile the C++ dev reference server (`dev/server/main.cpp`). |
-| `make dev-server` | Serve `dist/editor.html` + the API v1 contract from a file on disk (`PORT=…` to change; default 10000). |
-| `make dev-server-test` | Playwright scenarios against the dev reference server (needs `make dist` + `make dev-server-build`). |
+| `make dev-server` | Rebuild the artifact (`dist`), then serve `dist/editor.html` + the API v1 contract from a file on disk (`PORT=…` to change; default 10000). |
+| `make dev-server-test` | Playwright scenarios against the dev reference server (rebuilds the artifact and the binary first). |
 
 CI runs the full sequence: `npm ci && npm run build && npm run verify:artifact
 && npm run e2e`.
@@ -70,11 +70,11 @@ so the app and the [API v1](./editor-api-v1.md) share an origin:
 
 `make run` mocks the API; to exercise the real round-trip (load a file from
 disk, edit, save it back, conflict on external edits), run the C++
-reference server on the built artifact:
+reference server (the target rebuilds the artifact first, so the served
+version is always current):
 
 ```sh
-make dist          # the server serves dist/editor.html
-make dev-server    # builds + serves http://127.0.0.1:10000
+make dev-server    # rebuilds dist/editor.html + serves http://127.0.0.1:10000
 ```
 
 The server reads and writes `dev/server/scratch.microCI.yml` (seeded from
