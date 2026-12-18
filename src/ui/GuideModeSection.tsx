@@ -52,9 +52,14 @@ const TOOLBAR_BUTTONS: readonly ToolbarButtonInfo[] = [
   {
     icon: Save,
     name: 'Save',
-    description:
-      'Store the current configuration — embedded mode writes the pipeline file on disk; standalone mode stores the browser draft',
-    enabledIn: 'Both modes',
+    description: 'Write the current configuration to the project pipeline file on disk',
+    enabledIn: 'Embedded',
+  },
+  {
+    icon: Save,
+    name: 'Save',
+    description: 'Store the current configuration as a draft in the browser',
+    enabledIn: 'Standalone',
   },
   {
     icon: Download,
@@ -115,7 +120,7 @@ export function GuideModeSection({ mode }: { mode: EditorMode }) {
         </thead>
         <tbody>
           {TOOLBAR_BUTTONS.map(({ icon: Icon, name, description, enabledIn }) => (
-            <tr key={name}>
+            <tr key={`${name}-${enabledIn}`}>
               <td>
                 <Icon width={14} height={14} aria-hidden />
               </td>
