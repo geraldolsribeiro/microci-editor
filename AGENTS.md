@@ -140,6 +140,19 @@ Do not start new work while tests are failing; every change must keep
 `make check` green, and changes to UI/packaging must keep `make e2e` and
 `make verify` green.
 
+## Git workflow
+
+- Branch → PR → `gh pr checks --watch` green → merge → checkout `main`,
+  `git pull --ff-only`, delete the branch. Never push to `main` directly.
+- **Always ask the user for confirmation before merging a PR**, even when
+  every CI check is green. Merge with a merge commit (`gh pr merge --merge`)
+  only after explicit approval.
+- Commit discipline: small, focused commits at every relevant success; no
+  WIP commits. All gates (`make check`, and `make e2e` + `make verify` when
+  packaging is touched) must be green before committing.
+- Releases: hand-maintained Keep-a-Changelog `CHANGELOG.md`; semver tags
+  `vX.Y.Z`; release notes curated from the changelog section.
+
 ## Conventions
 
 - TypeScript strict; no `any` in public APIs; prefer discriminated unions
