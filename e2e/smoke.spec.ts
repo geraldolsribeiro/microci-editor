@@ -1,4 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { expect, test, type Page } from '@playwright/test';
+
+const { version } = JSON.parse(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json'), 'utf8'),
+) as { version: string };
 
 /** The pipeline navigation pane on the left of the app. */
 function nav(page: Page) {
@@ -26,6 +34,8 @@ test('app boots with the default pipeline', async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: 'microCI Editor' }),
   ).toBeVisible();
+  // The banner shows the release version (package.json is the source).
+  await expect(page.getByText(`v${version}`, { exact: true })).toBeVisible();
   await expect(page.getByText('No errors')).toBeVisible();
 
   // The default document is the real upstream example; its first steps
