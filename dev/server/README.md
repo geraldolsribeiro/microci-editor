@@ -6,9 +6,9 @@ project — it is **never shipped** (nothing here enters `dist/`).
 `main.cpp` is a minimal C++17 HTTP server built on **cpp-httplib** — the
 same library and version (0.71.0) the microCI project vendors in
 `include/3rd/httplib.h`; the identical header is vendored here next to
-`main.cpp` so code ports over unchanged. It implements the **API v1 contract** described in
-[`docs/editor-api-v1.md`](../../docs/editor-api-v1.md) against a real file on
-disk. It plays the role that the microCI backend plays in the embedded
+`main.cpp` so code ports over unchanged. It implements the **API v1 contract**
+described in [`docs/editor-api-v1.md`](../../docs/editor-api-v1.md) against a
+real file on disk. It plays the role that the microCI backend plays in the embedded
 deployment scenario, so:
 
 - the editor's embedded mode (load → edit → save → conflict) can be
@@ -21,9 +21,8 @@ deployment scenario, so:
 ## Usage
 
 ```bash
-make dev-server-build          # g++ -std=c++17 -pthread → dev/server/build/
-make dist                      # build the single-file editor (dist/editor.html)
-make dev-server                # serve dist/editor.html + API on :10000
+make dev-server                # rebuild the artifact (dist) + the binary,
+                               # then serve dist/editor.html + API on :10000
 make dev-server PORT=18000     # any port
 make dev-server-test           # run e2e/dev-server.spec.ts against it
 ```
