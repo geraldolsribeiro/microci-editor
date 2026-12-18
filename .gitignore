@@ -7,5 +7,10 @@ coverage/
 test-results/
 playwright-report/
 
+# Dev reference server (dev/server):
+dev/server/build/
+dev/server/scratch.microCI.yml
+dev/server/*.bak
+
 # Mac stuff:
 .DS_Store
