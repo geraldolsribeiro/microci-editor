@@ -150,8 +150,49 @@ Do not start new work while tests are failing; every change must keep
 - Commit discipline: small, focused commits at every relevant success; no
   WIP commits. All gates (`make check`, and `make e2e` + `make verify` when
   packaging is touched) must be green before committing.
-- Releases: hand-maintained Keep-a-Changelog `CHANGELOG.md`; semver tags
-  `vX.Y.Z`; release notes curated from the changelog section.
+- Commit messages: short imperative summaries, capitalized (e.g.
+  "Attach the generated editor to releases", "Bump version 0.4.1",
+  "Release 0.4.1").
+- Keep changes focused: one logical change per commit; run the relevant
+  gates before each commit.
+
+## Versioning
+
+- Semantic Versioning; the single source of truth is the `version` field in
+  `package.json`. Bump it with
+  `npm version x.y.z --no-git-tag-version` (never let npm create tags or
+  commits).
+- Release flow: branch `release/x.y.z` → update `CHANGELOG.md`
+  ([see Changelog](#changelog)) → bump the version → commit
+  "Release X.Y.Z" → PR → merge → tag `vX.Y.Z` on `main`.
+- The `release.yml` workflow builds the artifact on `v*` tags and attaches
+  it as `index.html` to the GitHub Release; release notes are curated by
+  hand from the changelog section for that version.
+
+## Changelog
+
+`CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/)
+with Semantic Versioning. Rules when updating it:
+
+- One `## [x.y.z] - YYYY-MM-DD` section per release tag, plus an
+  `[Unreleased]` section at the top for changes on `main` since the last
+  tag. Latest release on top (reverse chronological).
+- Inside each section, group entries under `### Added`, `### Changed`,
+  `### Fixed`, `### Documentation`, `### Tests`, `### Removed` (only the
+  groups that apply).
+- Derive entries from the commit messages between tags
+  (`git log --no-merges <prev>..<tag>`). When a message is vague, inspect
+  the commit diff and describe what actually changed.
+- Deduplicate: repeated per-item commits inside one release collapse into a
+  single bullet listing all items. Never repeat the same change in two
+  sections.
+- Keep issue references (`#NN`) that appear in commit messages.
+- End the file with link definitions, one per version:
+  `[x.y.z]: https://github.com/geraldolsribeiro/microci-editor/compare/...`
+  plus `[Unreleased]: .../compare/<latest>...HEAD`.
+- On a version bump, rename `[Unreleased]` to the new version (with the
+  date) and update the link definitions — never leave the same content
+  under both.
 
 ## Conventions
 
