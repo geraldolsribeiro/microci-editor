@@ -158,6 +158,10 @@ Do not start new work while tests are failing; every change must keep
   "Release 0.4.1").
 - Keep changes focused: one logical change per commit; run the relevant
   gates before each commit.
+- Stacked PRs (base is another open PR): before the base branch is deleted,
+  rebase the stacked branch onto `origin/main` and retarget the PR. A PR
+  merged while its base is a side branch lands on that branch — not on
+  `main` — and deleting the base branch orphans the merge.
 
 ## Versioning
 
