@@ -5,6 +5,7 @@
 
 import {
   ClipboardCopy,
+  Download,
   FilePlus,
   FolderOpen,
   RefreshCw,
@@ -79,6 +80,13 @@ export function Toolbar({
           onClick={onOpen}
           icon={<Upload aria-hidden />}
         />
+        <ToolbarButton
+          label="Download YAML"
+          shortcut="—"
+          disabled={state.loading}
+          onClick={onDownload}
+          icon={<Download aria-hidden />}
+        />
         <Divider />
         <ToolbarButton
           label="Save"
@@ -87,13 +95,6 @@ export function Toolbar({
           busy={state.saving}
           onClick={onSave}
           icon={<Save aria-hidden />}
-        />
-        <ToolbarButton
-          label="Download YAML"
-          shortcut="—"
-          disabled={state.loading}
-          onClick={onDownload}
-          icon={<Save aria-hidden className="rotate-180" />}
         />
         <ToolbarButton
           label="Reload from storage"
