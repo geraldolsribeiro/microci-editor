@@ -36,6 +36,10 @@ test('app boots with the default pipeline', async ({ page }) => {
   ).toBeVisible();
   // The banner shows the release version (package.json is the source).
   await expect(page.getByText(`v${version}`, { exact: true })).toBeVisible();
+  // The top bar links to the project's GitHub repository.
+  await expect(
+    page.getByRole('link', { name: 'microCI Editor on GitHub' }),
+  ).toHaveAttribute('href', 'https://github.com/geraldolsribeiro/microci-editor');
   await expect(page.getByText('No errors')).toBeVisible();
 
   // The default document is the real upstream example; its first steps
