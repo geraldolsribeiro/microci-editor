@@ -3,6 +3,25 @@
 anchors, aliases, scalar styles, key order, and fields the schema does not know
 about are all preserved when you edit and export. That makes hand-editing the
 YAML safe.</p>
+<h2 id="modes">Two modes: standalone and embedded</h2>
+<p>This editor runs in two modes, depending on how it was opened:</p>
+<ul>
+<li><strong>Standalone</strong> — you opened the editor by itself in a browser.
+There is no backend: your pipeline is kept in browser storage as a draft,
+and you move files in and out with <em>Import YAML file</em> and <em>Download
+YAML</em>. Use it to try the editor, draft a pipeline, or edit a file that
+lives outside a running microCI project.</li>
+<li><strong>Embedded</strong> — <code>microCI --editor</code> started the editor for you.
+A local microCI server serves this page and saves directly back to the real
+pipeline file on disk, with revision-conflict protection: if the file
+changed elsewhere, the editor asks before overwriting. Use it for day-to-day
+editing of the pipeline of the project microCI is running.</li>
+</ul>
+<p>Some toolbar buttons are mode-specific: <em>New</em>, <em>Open</em> and <em>Import
+YAML file</em> are enabled only in standalone mode (embedded mode is already
+tied to the project file). <em>Save</em> works in both modes, but in embedded
+mode it writes to the pipeline file on disk, while in standalone mode it only
+stores the draft in the browser.</p>
 <h2 id="panes">The three panes</h2>
 <ul>
 <li><strong>Pipeline navigation</strong> (left): lists the steps. Selecting a step scrolls
