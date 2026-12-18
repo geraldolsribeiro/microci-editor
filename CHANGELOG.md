@@ -7,14 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-18
+
 ### Added
 
 - Minimal C++ reference server for the embedded deployment mode under
   `dev/server/` (dev/test only, never shipped): implements the API v1
   contract against a real file, doubles as the integration reference for
   `microCI --editor`, and is built on the same vendored cpp-httplib the
-  microCI project uses. Run with `make dev-server`, verify with
-  `make dev-server-test`.
+  microCI project uses. `make dev-server` rebuilds the artifact and
+  serves it; `make dev-server-test` verifies it.
+
+### Fixed
+
+- Saving a second time no longer fails with a spurious "the server
+  version changed" conflict: the client now sends the revision returned
+  by the previous save, and "Save anyway" (keep local) lets the next
+  save go through.
+
+### Documentation
+
+- Development docs now describe both modes side by side — standalone
+  (`make run`, mock API) and backend-enabled (`make dev-server`) — and
+  correct the embedded boot fragment to `#mode=embedded&token=…`.
+- `AGENTS.md` gains the git workflow (branch → PR → checks → merge with
+  user confirmation), versioning, and changelog conventions.
 
 ## [0.4.1] - 2026-12-17
 
@@ -70,7 +87,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pipeline navigation, step list, property controls, diagnostics panel
   with JSON-schema validation, and the embedded `/api/v1` HTTP API.
 
-[Unreleased]: https://github.com/geraldolsribeiro/microci-editor/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/geraldolsribeiro/microci-editor/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/geraldolsribeiro/microci-editor/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/geraldolsribeiro/microci-editor/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/geraldolsribeiro/microci-editor/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/geraldolsribeiro/microci-editor/compare/v0.1.1...v0.3.0
