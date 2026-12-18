@@ -4,6 +4,12 @@ The embedded deployment of the microCI Editor talks to the microCI server
 over a small, same-origin HTTP API. This document is the contract between
 the editor frontend (`src/api/`) and any host implementing API v1.
 
+A minimal, dependency-free reference implementation lives in
+[`dev/server/main.cpp`](../dev/server/main.cpp) (see
+[`dev/server/README.md`](../dev/server/README.md) for how to run it and for
+the host-integration checklist); `e2e/dev-server.spec.ts` verifies the editor
+against it end to end.
+
 - **Versioning**: paths are prefixed with `/api/v1`. Breaking changes bump
   the prefix.
 - **Transport**: JSON over HTTP, same origin only. The editor never calls a

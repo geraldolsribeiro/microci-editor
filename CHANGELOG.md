@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Minimal C++ reference server for the embedded deployment mode under
+  `dev/server/` (dev/test only, never shipped): implements the API v1
+  contract against a real file, doubles as the integration reference for
+  `microCI --editor`. Run with `make dev-server`, verify with
+  `make dev-server-test`.
+
 ## [0.4.1] - 2026-12-17
 
 ### Added
