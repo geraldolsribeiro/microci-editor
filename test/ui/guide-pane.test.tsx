@@ -83,7 +83,7 @@ describe('<GuidePane />', () => {
     expect(scope.getByText('Command description')).toBeInTheDocument();
     // The icon column has an empty header so it hugs the glyph width.
     expect(scope.getAllByRole('columnheader')[0]).toHaveTextContent('');
-    expect(scope.getAllByText('Standalone only')).toHaveLength(3);
+    expect(scope.getAllByText('Standalone')).toHaveLength(3);
   });
 
   it('names the current mode', () => {

@@ -35,19 +35,19 @@ const TOOLBAR_BUTTONS: readonly ToolbarButtonInfo[] = [
     icon: FilePlus,
     name: 'New',
     description: 'Start a fresh configuration',
-    enabledIn: 'Standalone only',
+    enabledIn: 'Standalone',
   },
   {
     icon: FolderOpen,
     name: 'Open',
     description: 'Open a configuration from disk',
-    enabledIn: 'Standalone only',
+    enabledIn: 'Standalone',
   },
   {
     icon: Upload,
     name: 'Import YAML file',
     description: 'Bring a YAML file in as the current document',
-    enabledIn: 'Standalone only',
+    enabledIn: 'Standalone',
   },
   {
     icon: Save,
