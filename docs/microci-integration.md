@@ -148,7 +148,7 @@ embedded):
 
 1. Open the browser with
    `http://127.0.0.1:10000/#mode=embedded&token=<hex>`; or
-2. Inject a one-line script right after `<head>` of the served HTML:
+2. Inject a one-line script immediately before `</head>` of the served HTML:
 
 ```html
 <script>if(!location.hash)location.hash="mode=embedded&token=TOKEN";</script>
