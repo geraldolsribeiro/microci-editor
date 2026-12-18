@@ -3,8 +3,11 @@
 // DEV/TEST TOOL ONLY: this binary is never shipped. It implements the API v1
 // contract (docs/editor-api-v1.md) against a real file on disk so the editor
 // can be exercised end to end, and so the microCI project has a concrete
-// reference for what `microCI --editor` must implement. Zero dependencies:
-// POSIX sockets + std::thread, C++17.
+// reference for what `microCI --editor` must implement.
+//
+// HTTP runs on cpp-httplib (httplib.h, vendored next to this file), the same
+// library and version the microCI project vendors in `include/3rd/`, so the
+// routines here port over almost unchanged. Only C++17 + pthreads are needed.
 //
 // Usage:
 //   microci-editor-dev-server [--port N] [--config PATH] [--html PATH]
@@ -21,15 +24,9 @@
 // plain visit boots the editor in embedded mode. The editor scrubs the token
 // from the address bar immediately (see src/api/bootstrap.ts).
 
-#include <arpa/inet.h>
-#include <netinet/in.h>
-#include <sys/socket.h>
-#include <unistd.h>
+#include "httplib.h"
 
-#include <atomic>
 #include <cctype>
-#include <cerrno>
-#include <csignal>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -42,7 +39,6 @@
 #include <sstream>
 #include <string>
 #include <thread>
-#include <unordered_map>
 
 namespace {
 
@@ -241,116 +237,21 @@ bool extractJsonString(const std::string& body, const std::string& key, std::str
 
 // ------------------------------------------------------------- HTTP plumbing
 
-struct Request {
-  std::string method;
-  std::string target;
-  std::unordered_map<std::string, std::string> headers;  // lower-cased names
-  std::string body;
-};
+constexpr const char* kJsonContentType = "application/json; charset=utf-8";
+constexpr const char* kHtmlContentType = "text/html; charset=utf-8";
 
-std::string header(const Request& request, const std::string& name) {
-  auto it = request.headers.find(name);
-  return it == request.headers.end() ? std::string() : it->second;
+void sendJson(httplib::Response& res, int status, const std::string& body) {
+  res.status = status;
+  res.set_content(body, kJsonContentType);
 }
 
-std::string statusText(int status) {
-  switch (status) {
-    case 200: return "OK";
-    case 401: return "Unauthorized";
-    case 404: return "Not Found";
-    case 412: return "Precondition Failed";
-    case 422: return "Unprocessable Entity";
-    case 428: return "Precondition Required";
-    case 500: return "Internal Server Error";
-    default: return "OK";
-  }
-}
-
-void sendResponse(int fd, int status, const std::string& contentType,
-                  const std::string& body, const std::string& extraHeaders = {}) {
-  std::ostringstream out;
-  out << "HTTP/1.1 " << status << " " << statusText(status) << "\r\n"
-      << "Content-Type: " << contentType << "\r\n"
-      << "Content-Length: " << body.size() << "\r\n"
-      << "Connection: close\r\n";
-  if (!extraHeaders.empty()) out << extraHeaders;
-  out << "\r\n" << body;
-  const std::string message = out.str();
-  size_t sent = 0;
-  while (sent < message.size()) {
-    const ssize_t written = ::send(fd, message.data() + sent, message.size() - sent, MSG_NOSIGNAL);
-    if (written <= 0) break;
-    sent += static_cast<size_t>(written);
-  }
-}
-
-void sendJson(int fd, int status, const std::string& body,
-              const std::string& extraHeaders = {}) {
-  sendResponse(fd, status, "application/json; charset=utf-8", body, extraHeaders);
-}
-
-void sendJsonError(int fd, int status, const std::string& code,
+void sendJsonError(httplib::Response& res, int status, const std::string& code,
                    const std::string& message, const std::string& details = {}) {
   std::string body = "{\"error\":{\"code\":\"" + jsonEscape(code) +
                      "\",\"message\":\"" + jsonEscape(message) + "\"";
   if (!details.empty()) body += ",\"details\":" + details;
   body += "}}";
-  sendJson(fd, status, body);
-}
-
-bool readRequest(int fd, Request& request) {
-  std::string buffer;
-  char chunk[8192];
-  // Read until the header terminator.
-  size_t headerEnd = std::string::npos;
-  while (headerEnd == std::string::npos) {
-    const ssize_t received = ::recv(fd, chunk, sizeof(chunk), 0);
-    if (received <= 0) return false;
-    buffer.append(chunk, static_cast<size_t>(received));
-    headerEnd = buffer.find("\r\n\r\n");
-    if (buffer.size() > 65536) return false;  // headers too large
-  }
-
-  // Request line.
-  const std::string head = buffer.substr(0, headerEnd);
-  std::istringstream lines(head);
-  std::string line;
-  if (!std::getline(lines, line)) return false;
-  if (!line.empty() && line.back() == '\r') line.pop_back();
-  {
-    std::istringstream requestLine(line);
-    std::string version;
-    if (!(requestLine >> request.method >> request.target >> version)) return false;
-  }
-  // Headers (lower-cased names).
-  while (std::getline(lines, line)) {
-    if (!line.empty() && line.back() == '\r') line.pop_back();
-    if (line.empty()) continue;
-    const size_t colon = line.find(':');
-    if (colon == std::string::npos) continue;
-    std::string name = line.substr(0, colon);
-    std::string value = line.substr(colon + 1);
-    while (!value.empty() && (value.front() == ' ' || value.front() == '\t')) value.erase(value.begin());
-    while (!value.empty() && (value.back() == ' ' || value.back() == '\t')) value.pop_back();
-    for (char& c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    request.headers[name] = value;
-  }
-
-  // Body, if any.
-  size_t contentLength = 0;
-  try {
-    const std::string length = header(request, "content-length");
-    contentLength = length.empty() ? 0 : static_cast<size_t>(std::stoul(length));
-  } catch (...) {
-    return false;
-  }
-  request.body = buffer.substr(headerEnd + 4);
-  while (request.body.size() < contentLength) {
-    const ssize_t received = ::recv(fd, chunk, sizeof(chunk), 0);
-    if (received <= 0) break;
-    request.body.append(chunk, static_cast<size_t>(received));
-  }
-  return true;
+  sendJson(res, status, body);
 }
 
 // -------------------------------------------------------------- app state
@@ -392,47 +293,55 @@ std::string sessionJson() {
          "\"capabilities\":{\"canSave\":true,\"canValidate\":true,\"readOnly\":false}}";
 }
 
+// ------------------------------------------------------------- route handlers
+
+void handleEditorHtml(const AppState& state, httplib::Response& res) {
+  res.set_content(state.html, kHtmlContentType);
+}
+
 // GET /api/v1/config — serve the file as it is on disk right now.
-void handleGetConfig(AppState& state, int fd) {
+void handleGetConfig(AppState& state, httplib::Response& res) {
   std::lock_guard<std::mutex> lock(state.mutex);
   std::string source;
   if (!readFile(state.path, source)) {
-    sendJsonError(fd, 500, "unavailable", "Could not read the configuration file.");
+    sendJsonError(res, 500, "unavailable", "Could not read the configuration file.");
     return;
   }
   const std::string revision = contentRevision(source);
   std::string body = "{\"filename\":" + jsonQuote(state.filename) + ",\"path\":" +
                      jsonQuote(state.path) + ",\"source\":" + jsonQuote(source) +
                      ",\"revision\":" + jsonQuote(revision) + "}";
-  sendJson(fd, 200, body, "ETag: " + revision + "\r\n");
+  res.set_header("ETag", revision);
+  sendJson(res, 200, body);
 }
 
 // PUT /api/v1/config — optimistic-concurrency save back to the same file.
-void handlePutConfig(AppState& state, const Request& request, int fd) {
-  const std::string ifMatch = header(request, "if-match");
+void handlePutConfig(AppState& state, const httplib::Request& request,
+                     httplib::Response& res) {
+  const std::string ifMatch = request.get_header_value("If-Match");
   if (ifMatch.empty() || ifMatch == "*") {
-    sendJsonError(fd, 428, "precondition_required",
+    sendJsonError(res, 428, "precondition_required",
                   "Saves must send If-Match with the last known revision.");
     return;
   }
 
   std::string submitted;
   if (!extractJsonString(request.body, "source", submitted)) {
-    sendJsonError(fd, 422, "invalid_source", "The request body must include a source string.");
+    sendJsonError(res, 422, "invalid_source", "The request body must include a source string.");
     return;
   }
 
   std::lock_guard<std::mutex> lock(state.mutex);
   std::string current;
   if (!readFile(state.path, current)) {
-    sendJsonError(fd, 500, "unavailable", "Could not read the configuration file.");
+    sendJsonError(res, 500, "unavailable", "Could not read the configuration file.");
     return;
   }
   const std::string currentRevision = contentRevision(current);
   if (ifMatch != currentRevision) {
     std::string details = "{\"serverRevision\":" + jsonQuote(currentRevision) +
                           ",\"serverSource\":" + jsonQuote(current) + "}";
-    sendJsonError(fd, 412, "revision_conflict", "The configuration changed on the server.",
+    sendJsonError(res, 412, "revision_conflict", "The configuration changed on the server.",
                   details);
     return;
   }
@@ -442,7 +351,7 @@ void handlePutConfig(AppState& state, const Request& request, int fd) {
     // Keep the previous content as a backup, then swap atomically.
     writeFile(state.path + ".bak", current);
     if (!writeFileAtomic(state.path, submitted)) {
-      sendJsonError(fd, 500, "unavailable", "Could not write the configuration file.");
+      sendJsonError(res, 500, "unavailable", "Could not write the configuration file.");
       return;
     }
   }
@@ -451,61 +360,43 @@ void handlePutConfig(AppState& state, const Request& request, int fd) {
                      (unchanged ? "" : "\"backup\":" + jsonQuote(state.path + ".bak") + ",") +
                      "\"savedAt\":" + jsonQuote(nowIso8601()) + ",\"unchanged\":" +
                      (unchanged ? "true" : "false") + "}";
-  sendJson(fd, 200, body, "ETag: " + revision + "\r\n");
+  res.set_header("ETag", revision);
+  sendJson(res, 200, body);
 }
 
-void handleApi(AppState& state, const Request& request, int fd) {
-  if (header(request, "x-microci-token") != state.options.token) {
-    sendJsonError(fd, 401, "unauthorized", "Missing or invalid session token.");
+void handleApi(AppState& state, const httplib::Request& request,
+               httplib::Response& res) {
+  if (request.get_header_value("X-microCI-Token") != state.options.token) {
+    sendJsonError(res, 401, "unauthorized", "Missing or invalid session token.");
     return;
   }
   const std::string& method = request.method;
-  const std::string& target = request.target;
+  const std::string& target = request.path;
 
   if (method == "GET" && target == "/api/v1/session") {
-    sendJson(fd, 200, sessionJson());
+    sendJson(res, 200, sessionJson());
     return;
   }
   if (method == "GET" && target == "/api/v1/config") {
-    handleGetConfig(state, fd);
+    handleGetConfig(state, res);
     return;
   }
   if (method == "PUT" && target == "/api/v1/config") {
-    handlePutConfig(state, request, fd);
+    handlePutConfig(state, request, res);
     return;
   }
   if (method == "POST" && target == "/api/v1/validate") {
     // The editor validates the pipeline client side (schema + syntax); the
     // reference server accepts everything. A real host may add schema checks.
-    sendJson(fd, 200, "{\"ok\":true,\"errors\":[],\"warnings\":[]}");
+    sendJson(res, 200, "{\"ok\":true,\"errors\":[],\"warnings\":[]}");
     return;
   }
-  sendJsonError(fd, 404, "not_found", "No route for " + method + " " + target + ".");
+  sendJsonError(res, 404, "not_found", "No route for " + method + " " + target + ".");
 }
 
-void handleConnection(AppState& state, int fd) {
-  Request request;
-  if (!readRequest(fd, request)) {
-    ::close(fd);
-    return;
-  }
-
-  if (request.target.rfind("/api/v1", 0) == 0) {
-    handleApi(state, request, fd);
-  } else if (request.method == "GET" &&
-             (request.target == "/" || request.target == "/index.html" ||
-              request.target == "/editor.html")) {
-    sendResponse(fd, 200, "text/html; charset=utf-8", state.html);
-  } else if (request.method == "GET" && request.target == "/stop") {
-    sendResponse(fd, 200, "text/html; charset=utf-8",
-                 "<h1>microCI Editor</h1><p>Goodbye!</p>");
-    ::close(fd);
-    std::exit(0);  // mirrors `microCI --editor`: /stop shuts the server down
-  } else {
-    sendJsonError(fd, 404, "not_found", "No route for " + request.method + " " +
-                                            request.target + ".");
-  }
-  ::close(fd);
+void handleNotFound(const httplib::Request& request, httplib::Response& res) {
+  sendJsonError(res, 404, "not_found",
+                "No route for " + request.method + " " + request.path + ".");
 }
 
 bool parseArgs(int argc, char** argv, ServerConfig& out) {
@@ -544,8 +435,6 @@ bool parseArgs(int argc, char** argv, ServerConfig& out) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  std::signal(SIGPIPE, SIG_IGN);
-
   ServerConfig options;
   if (!parseArgs(argc, argv, options)) return 1;
   if (options.token.empty()) options.token = randomTokenHex();
@@ -568,27 +457,50 @@ int main(int argc, char** argv) {
     return 1;
   }
 
-  const int listenFd = ::socket(AF_INET, SOCK_STREAM, 0);
-  if (listenFd < 0) {
-    std::perror("socket");
+  int port = 10000;
+  try {
+    port = std::stoi(options.port);
+  } catch (...) {
+    std::cerr << "Invalid --port value: " << options.port << "\n";
     return 1;
   }
-  const int reuse = 1;
-  ::setsockopt(listenFd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
-  sockaddr_in address{};
-  address.sin_family = AF_INET;
-  address.sin_port = htons(static_cast<uint16_t>(std::stoul(options.port)));
-  ::inet_pton(AF_INET, "127.0.0.1", &address.sin_addr);  // loopback only, like microCI
-  if (::bind(listenFd, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0) {
-    std::perror("bind (is the port in use?)");
-    ::close(listenFd);
-    return 1;
-  }
-  if (::listen(listenFd, 16) != 0) {
-    std::perror("listen");
-    ::close(listenFd);
-    return 1;
-  }
+
+  httplib::Server svr;
+
+  // Served pages (regex routes are matched in registration order; the JSON
+  // catch-all routes below must stay last).
+  svr.Get(R"(/|/index\.html|/editor\.html)",
+          [&state](const httplib::Request&, httplib::Response& res) {
+            handleEditorHtml(state, res);
+          });
+  svr.Get("/api/v1/session",
+          [&state](const httplib::Request& req, httplib::Response& res) {
+            handleApi(state, req, res);
+          });
+  svr.Get("/api/v1/config",
+          [&state](const httplib::Request& req, httplib::Response& res) {
+            handleApi(state, req, res);
+          });
+  svr.Put("/api/v1/config",
+          [&state](const httplib::Request& req, httplib::Response& res) {
+            handleApi(state, req, res);
+          });
+  svr.Post("/api/v1/validate",
+           [&state](const httplib::Request& req, httplib::Response& res) {
+             handleApi(state, req, res);
+           });
+  // Mirrors `microCI --editor`: /stop shuts the server down. The delay lets
+  // the goodbye response reach the client before the listeners go away.
+  svr.Get("/stop", [&svr](const httplib::Request&, httplib::Response& res) {
+    res.set_content("<h1>microCI Editor</h1><p>Goodbye!</p>", kHtmlContentType);
+    std::thread([&svr] {
+      std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      svr.stop();
+    }).detach();
+  });
+  svr.Get(R"(.*)", handleNotFound);
+  svr.Post(R"(.*)", handleNotFound);
+  svr.Put(R"(.*)", handleNotFound);
 
   const std::string url = "http://127.0.0.1:" + options.port + "/";
   std::cout << "microCI Editor — dev reference server\n"
@@ -604,15 +516,10 @@ int main(int argc, char** argv) {
     }
   }
 
-  while (true) {
-    const int connectionFd = ::accept(listenFd, nullptr, nullptr);
-    if (connectionFd < 0) {
-      if (errno == EINTR) continue;
-      std::perror("accept");
-      break;
-    }
-    std::thread(handleConnection, std::ref(state), connectionFd).detach();
+  // Loopback only, like microCI (and unlike any CORS-permitting server).
+  if (!svr.listen("127.0.0.1", port)) {
+    std::cerr << "Cannot listen on 127.0.0.1:" << port << " (is the port in use?)\n";
+    return 1;
   }
-  ::close(listenFd);
   return 0;
 }

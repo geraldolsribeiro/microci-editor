@@ -3,8 +3,10 @@
 A **development/testing tool** for the [microci-editor](https://github.com/geraldolsribeiro/microci-editor)
 project — it is **never shipped** (nothing here enters `dist/`).
 
-`main.cpp` is a minimal, zero-dependency C++17 HTTP server (POSIX sockets +
-`std::thread`) that implements the **API v1 contract** described in
+`main.cpp` is a minimal C++17 HTTP server built on **cpp-httplib** — the
+same library and version (0.71.0) the microCI project vendors in
+`include/3rd/httplib.h`; the identical header is vendored here next to
+`main.cpp` so code ports over unchanged. It implements the **API v1 contract** described in
 [`docs/editor-api-v1.md`](../../docs/editor-api-v1.md) against a real file on
 disk. It plays the role that the microCI backend plays in the embedded
 deployment scenario, so:
@@ -78,8 +80,10 @@ for each item; `src/main.cpp` already has the static server and `/stop`):
    absolute path to the editor server.
 2. **Serve the API** on the same `127.0.0.1:10000` server, under `/api/v1`,
    following the table above and [`docs/editor-api-v1.md`](../../docs/editor-api-v1.md).
-   The reference `main.cpp` (~700 lines, no dependencies) can be adapted
-   directly — cpp-httplib can replace the socket plumbing.
+   The reference `main.cpp` (~500 lines on cpp-httplib, the library already
+   vendored in `include/3rd/httplib.h`) can be adapted directly — same
+   header, same routes, only the file paths, token issuance and config-file
+   selection differ.
 3. **Issue a token per server run** and get it to the editor. Two options,
    both supported by the editor today:
    - open the browser with `http://127.0.0.1:10000/#mode=embedded&token=…`
