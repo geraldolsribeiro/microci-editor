@@ -72,10 +72,11 @@ describe('<GuidePane />', () => {
   it('lists every toolbar button with its mode', () => {
     const { container } = render(<GuidePane document={parse(SOURCE)} selectedStep={null} />);
     expect(screen.getByRole('heading', { name: 'Toolbar buttons and modes' })).toBeInTheDocument();
-    // One header row plus one row per toolbar button.
+    // One header row plus one row per toolbar button (Save has one row
+    // per mode behavior).
     const table = container.querySelector('section table');
     expect(table).not.toBeNull();
-    expect(table?.querySelectorAll('tbody tr')).toHaveLength(10);
+    expect(table?.querySelectorAll('tbody tr')).toHaveLength(11);
     const scope = within(table as HTMLElement);
     for (const name of ['Import YAML file', 'Download YAML', 'Reload from storage', 'Copy YAML']) {
       expect(scope.getByText(name)).toBeInTheDocument();
@@ -83,7 +84,7 @@ describe('<GuidePane />', () => {
     expect(scope.getByText('Command description')).toBeInTheDocument();
     // The icon column has an empty header so it hugs the glyph width.
     expect(scope.getAllByRole('columnheader')[0]).toHaveTextContent('');
-    expect(scope.getAllByText('Standalone only')).toHaveLength(3);
+    expect(scope.getAllByText('Standalone')).toHaveLength(4);
   });
 
   it('names the current mode', () => {
