@@ -408,6 +408,12 @@ export function App() {
         <>
       <header className="flex items-center gap-2 border-b px-3 py-1.5">
         <h1 className="text-sm font-semibold tracking-tight">microCI Editor</h1>
+        <span
+          className="rounded border px-1.5 py-0.5 text-xs text-muted-foreground"
+          title={`microCI Editor v${__APP_VERSION__}`}
+        >
+          v{__APP_VERSION__}
+        </span>
         <p className="hidden text-xs text-muted-foreground sm:block">
           Your pipeline. Your perimeter. Your editor.
         </p>
