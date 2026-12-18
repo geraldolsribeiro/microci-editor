@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-18
+
+### Added
+
+- The top banner shows the editor version (from `package.json` at build
+  time), next to the title.
+- GitHub link button in the top bar opens the project repository in a new
+  tab.
+- The guide pane's home page lists every toolbar button with its
+  description and the deployment mode it is enabled in, reusing the same
+  icons the toolbar renders.
+- Documentation: a toolbar table in the README; Engine usage,
+  Development and Documented limitations moved to dedicated docs files;
+  and `docs/microci-integration.md`, an agent-ready guide for
+  implementing the API v1 contract inside the microCI server.
+
+### Changed
+
+- The Download button moved next to Import and uses the download icon;
+  the guide's mode table no longer wraps and describes Save separately
+  per mode.
+
 ## [0.4.2] - 2026-12-18
 
 ### Added
