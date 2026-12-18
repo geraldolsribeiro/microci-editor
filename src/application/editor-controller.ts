@@ -253,7 +253,7 @@ export class EditorController {
       if (savingSource === this.#source) {
         this.#lastSavedSource = savingSource;
       }
-      this.#revision = result.revision ?? this.#revision;
+      this.#setRevision(result.revision);
       this.#savedAt = result.savedAt ?? this.#savedAt;
       if (result.backup !== undefined) this.#backup = result.backup;
       this.#conflict = null;
@@ -305,8 +305,21 @@ export class EditorController {
       );
       return;
     }
-    this.#revision = conflict.serverRevision;
+    this.#setRevision(conflict.serverRevision);
     this.#notify();
+  }
+
+  /**
+   * Adopt a new server revision for both the state and the saved
+   * configuration — saves send `If-Match` from the configuration, so the
+   * two must stay in sync or every save after the first would conflict.
+   */
+  #setRevision(revision: string | undefined): void {
+    if (revision === undefined) return;
+    this.#revision = revision;
+    if (this.#config !== null) {
+      this.#config = { ...this.#config, revision };
+    }
   }
 
   /** Clear the last action error (e.g. after the user fixed the YAML). */
