@@ -95,6 +95,8 @@ policy and safety limits.
   library: paths, editing, error model.
 - [YAML preservation](./docs/yaml-preservation.md) — invariants and limits.
 - [Editor API v1](./docs/editor-api-v1.md) — embedded-mode server contract.
+- [microCI integration](./docs/microci-integration.md) — agent-ready
+  instructions for implementing API v1 inside the microCI server.
 - [Build & distribution](./docs/build-and-distribution.md) — the single-file
   artifact and deployment modes.
 - [Security](./docs/security.md) — token hygiene, limits, host
