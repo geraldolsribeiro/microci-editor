@@ -44,6 +44,7 @@ import { DraftBanner } from './DraftBanner.js';
 import { PipelineNav } from './PipelineNav.js';
 import { SettingsDialog } from './SettingsDialog.js';
 import { ShortcutsDialog } from './ShortcutsDialog.js';
+import { GithubIcon } from './GithubIcon.js';
 import { StatusBar, type PaneVisibility } from './StatusBar.js';
 import { GuidePane } from './GuidePane.js';
 import { Toolbar } from './Toolbar.js';
@@ -418,6 +419,21 @@ export function App() {
           Your pipeline. Your perimeter. Your editor.
         </p>
         <div className="ml-auto flex items-center gap-1">
+          <Button
+            size="icon-sm"
+            variant="outline"
+            aria-label="microCI Editor on GitHub"
+            title="microCI Editor on GitHub"
+            asChild
+          >
+            <a
+              href="https://github.com/geraldolsribeiro/microci-editor"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <GithubIcon />
+            </a>
+          </Button>
           <Button
             size="icon-sm"
             variant="outline"
