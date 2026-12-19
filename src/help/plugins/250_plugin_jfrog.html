@@ -86,54 +86,145 @@ to every plugin and are documented once in the shared snippet so each plugin pag
 <tbody>
 <tr>
 <td><code>name</code></td>
-<td>string; required. Shown by <code>microCI -l</code>, used in logs</td>
+<td><strong>required</strong>. Step name shown by <code>microCI -l</code>, used in logs</td>
 </tr>
 <tr>
 <td><code>description</code></td>
-<td>string. Free text, stored in the observability db</td>
+<td>optional. Step description</td>
 </tr>
 <tr>
 <td><code>docker</code></td>
-<td>string; default global <code>docker:</code> or <code>debian:stable-slim</code>. Image used for the step container</td>
+<td>optional. Docker image used by the step.</td>
 </tr>
 <tr>
 <td><code>network</code></td>
-<td><code>none</code> | <code>bridge</code> | <code>host</code>; default <code>none</code>. <code>bridge</code>/<code>host</code> when the step needs network (fetch, apt, git push)</td>
+<td>optional. Network visibility. <code>none</code> | <code>bridge</code> | <code>host</code>; default <code>none</code>.</td>
 </tr>
 <tr>
 <td><code>run_as</code></td>
-<td><code>root</code> | <code>user</code>; default <code>user</code> in templates. User id inside the container</td>
+<td>optional. User id inside the container. <code>root</code> | <code>user</code>; default <code>user</code>.</td>
 </tr>
 <tr>
 <td><code>uid</code> / <code>gid</code></td>
-<td>string; default host <code>$(id -u)</code> / <code>$(id -g)</code>. Custom ownership for outputs</td>
+<td>optional. Custom ownership for outputs. Default host <code>$(id -u)</code> / <code>$(id -g)</code>.</td>
 </tr>
 <tr>
 <td><code>envs</code></td>
-<td>map. Values may reference <code>${VAR}</code> from <code>.env</code>, <code>.env.yml</code> or <code>$HOME/.microCI.env</code></td>
+<td>optional. Environment variables. Values may reference <code>${VAR}</code> from files: <code>.env</code>, <code>.env.yml</code> or <code>$HOME/.microCI.env</code></td>
 </tr>
 <tr>
 <td><code>volumes</code></td>
-<td>list of <code>{source, destination, mode}</code>. <code>mode: rw</code> (or ro); host paths mounted in the container</td>
+<td>optional. List of <code>{source, destination, mode}</code>. Host paths mounted in the container. <code>mode:</code> shall be <code>rw</code> or <code>ro</code>.</td>
 </tr>
 <tr>
 <td><code>devices</code></td>
-<td>list of strings. E.g. <code>"/dev/dri/"</code>; passed to docker</td>
+<td>optional. List of devices exposed to the container; e.g. <code>/dev/dri/</code></td>
 </tr>
 <tr>
 <td><code>privileged</code></td>
-<td>bool; default <code>false</code>. Needed for picotool USB access</td>
+<td>optional. Privileged mode; default <code>false</code>.</td>
 </tr>
 <tr>
 <td><code>ssh</code></td>
-<td>map <code>{copy_from, copy_to, format}</code>. Inject SSH keys; <code>format: "id_ed25519"</code> etc.; with only <code>format</code>, the key is mounted from the default location for git ops</td>
+<td>optional. Inject the host <code>~/.ssh</code> into the container for SSH-based operations. See <a href="#ssh-access">SSH access</a>.</td>
 </tr>
 <tr>
 <td><code>only</code></td>
-<td>string tag. Step runs ONLY via <code>microCI -O &lt;tag&gt;</code>; otherwise skipped in normal runs</td>
+<td>optional. Step runs ONLY via <code>microCI -O &lt;tag&gt;</code>; otherwise skipped in normal runs</td>
+</tr>
+<tr>
+<td><code>if</code></td>
+<td>optional. Runtime guard; when false the step prints <code>SKIP (if condition not met)</code> and the pipeline continues</td>
 </tr>
 </tbody>
 </table>
+<h4 id="ssh-access-ssh">SSH access (<code>ssh:</code>)</h4>
+<p>The <code>ssh</code> field injects the host <code>~/.ssh</code> directory into the container so operations
+inside the step can authenticate over SSH (e.g. the <code>fetch</code> plugin with <code>ssh://</code> URLs,
+or <code>bash</code> steps that push through SSH).</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>copy_from</code></td>
+<td>Host directory to inject (usually <code>${HOME}/.ssh</code>). With it, <code>GIT_SSH_COMMAND</code> uses the injected <code>config</code> and <code>known_hosts</code> (<code>-F /.microCI_ssh/config</code>), so Host aliases, users and IPs resolve exactly as on the host.</td>
+</tr>
+<tr>
+<td><code>copy_to</code></td>
+<td>Optional. Copies the injected files to this container directory (e.g. <code>/root/.ssh</code>). Use it when a tool ignores <code>GIT_SSH_COMMAND</code>; the path must be the SSH directory of the user running the command inside the container.</td>
+</tr>
+<tr>
+<td><code>format</code></td>
+<td>Private key file name inside <code>copy_from</code>, used by <code>GIT_SSH_COMMAND</code>. Default <code>id_rsa</code> (e.g. <code>id_ed25519</code>).</td>
+</tr>
+</tbody>
+</table>
+<p>Notes:</p>
+<ul>
+<li>The host needs a <code>~/.ssh/config</code> file (microCI checks it at startup); it is where Host
+  aliases like <code>Host gitolite</code> (with <code>User</code>/<code>HostName</code>/<code>IdentityFile</code>) are defined.</li>
+<li>To fetch <code>ssh://gitolite/...</code> style URLs, <code>copy_from</code> alone is enough: the alias is
+  resolved from the injected <code>~/.ssh/config</code> through <code>GIT_SSH_COMMAND</code>, independently of
+  the user running <code>git</code> inside the container.</li>
+</ul>
+<h4 id="conditional-steps-if">Conditional steps (<code>if</code>)</h4>
+<p>The <code>if:</code> property evaluates at runtime: when the condition is false the step is
+recorded as <strong>skipped</strong> (same JSON status as <code>plugin.name: skip</code>) and the pipeline
+continues with the next step. <code>plugin.name: skip</code> disables a step statically;
+<code>if:</code> guards it conditionally.</p>
+<p><code>if:</code> accepts two styles:</p>
+<ol>
+<li><strong>Context expressions</strong> — when the value contains <code>env.</code>, <code>git.</code>, <code>==</code>, <code>!=</code>,
+   <code>&amp;&amp;</code>, <code>||</code> or starts with <code>!</code>, microCI translates it into a shell test:</li>
+<li><code>env.NAME</code> reads the environment variable <code>NAME</code></li>
+<li><code>git.branch</code>, <code>git.commitSha</code>, <code>git.origin</code>, <code>git.commitMsg</code></li>
+<li><code>'single'</code> / <code>"double"</code> quoted literals, <code>==</code>, <code>!=</code>, <code>&amp;&amp;</code>, <code>||</code>, leading <code>!</code></li>
+<li>parentheses are not supported; unbalanced quotes are rejected</li>
+<li><strong>Raw shell</strong> — anything else is passed verbatim, so you write the full
+   shell condition yourself.</li>
+</ol>
+<div class="highlight"><pre><span></span><code><a href="#__codelineno-2-1" id="__codelineno-2-1" name="__codelineno-2-1"></a><span class="nt">steps</span><span class="p">:</span>
+<a href="#__codelineno-2-2" id="__codelineno-2-2" name="__codelineno-2-2"></a><span class="w">  </span><span class="c1"># 1. Only in a specific branch</span>
+<a href="#__codelineno-2-3" id="__codelineno-2-3" name="__codelineno-2-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Publish</span><span class="nv"> </span><span class="s">docs</span><span class="nv"> </span><span class="s">on</span><span class="nv"> </span><span class="s">main</span><span class="nv"> </span><span class="s">only"</span>
+<a href="#__codelineno-2-4" id="__codelineno-2-4" name="__codelineno-2-4"></a><span class="w">    </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">git.branch == 'main'</span>
+<a href="#__codelineno-2-5" id="__codelineno-2-5" name="__codelineno-2-5"></a><span class="w">    </span><span class="nt">plugin</span><span class="p">:</span>
+<a href="#__codelineno-2-6" id="__codelineno-2-6" name="__codelineno-2-6"></a><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mkdocs-material</span>
+<a href="#__codelineno-2-7" id="__codelineno-2-7" name="__codelineno-2-7"></a>
+<a href="#__codelineno-2-8" id="__codelineno-2-8" name="__codelineno-2-8"></a><span class="w">  </span><span class="c1"># 2. Env var defined and matching an expected value</span>
+<a href="#__codelineno-2-9" id="__codelineno-2-9" name="__codelineno-2-9"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Deploy</span><span class="nv"> </span><span class="s">to</span><span class="nv"> </span><span class="s">production"</span>
+<a href="#__codelineno-2-10" id="__codelineno-2-10" name="__codelineno-2-10"></a><span class="w">    </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">env.DEPLOY_TARGET == 'production' &amp;&amp; env.DEPLOY_TOKEN != ''</span>
+<a href="#__codelineno-2-11" id="__codelineno-2-11" name="__codelineno-2-11"></a><span class="w">    </span><span class="nt">plugin</span><span class="p">:</span>
+<a href="#__codelineno-2-12" id="__codelineno-2-12" name="__codelineno-2-12"></a><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">git-deploy</span>
+<a href="#__codelineno-2-13" id="__codelineno-2-13" name="__codelineno-2-13"></a>
+<a href="#__codelineno-2-14" id="__codelineno-2-14" name="__codelineno-2-14"></a><span class="w">  </span><span class="c1"># 3. Nightly/scheduled runs (the CI system sets the variable)</span>
+<a href="#__codelineno-2-15" id="__codelineno-2-15" name="__codelineno-2-15"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Nightly</span><span class="nv"> </span><span class="s">full</span><span class="nv"> </span><span class="s">build"</span>
+<a href="#__codelineno-2-16" id="__codelineno-2-16" name="__codelineno-2-16"></a><span class="w">    </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">env.NIGHTLY == 'true'</span>
+<a href="#__codelineno-2-17" id="__codelineno-2-17" name="__codelineno-2-17"></a><span class="w">    </span><span class="nt">plugin</span><span class="p">:</span>
+<a href="#__codelineno-2-18" id="__codelineno-2-18" name="__codelineno-2-18"></a><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">golang</span>
+<a href="#__codelineno-2-19" id="__codelineno-2-19" name="__codelineno-2-19"></a>
+<a href="#__codelineno-2-20" id="__codelineno-2-20" name="__codelineno-2-20"></a><span class="w">  </span><span class="c1"># 4. Never publish a '[skip ci]' commit</span>
+<a href="#__codelineno-2-21" id="__codelineno-2-21" name="__codelineno-2-21"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Announce</span><span class="nv"> </span><span class="s">release"</span>
+<a href="#__codelineno-2-22" id="__codelineno-2-22" name="__codelineno-2-22"></a><span class="w">    </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">git.commitMsg != '[skip ci] announce'</span>
+<a href="#__codelineno-2-23" id="__codelineno-2-23" name="__codelineno-2-23"></a><span class="w">    </span><span class="nt">plugin</span><span class="p">:</span>
+<a href="#__codelineno-2-24" id="__codelineno-2-24" name="__codelineno-2-24"></a><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">bash</span>
+<a href="#__codelineno-2-25" id="__codelineno-2-25" name="__codelineno-2-25"></a>
+<a href="#__codelineno-2-26" id="__codelineno-2-26" name="__codelineno-2-26"></a><span class="w">  </span><span class="c1"># 5. Only on a specific hostname (dedicated build agent)</span>
+<a href="#__codelineno-2-27" id="__codelineno-2-27" name="__codelineno-2-27"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Flash</span><span class="nv"> </span><span class="s">device"</span>
+<a href="#__codelineno-2-28" id="__codelineno-2-28" name="__codelineno-2-28"></a><span class="w">    </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="s">'[</span><span class="nv"> </span><span class="s">"$(hostname)"</span><span class="nv"> </span><span class="s">=</span><span class="nv"> </span><span class="s">"build-agent-01"</span><span class="nv"> </span><span class="s">]'</span>
+<a href="#__codelineno-2-29" id="__codelineno-2-29" name="__codelineno-2-29"></a><span class="w">    </span><span class="nt">plugin</span><span class="p">:</span>
+<a href="#__codelineno-2-30" id="__codelineno-2-30" name="__codelineno-2-30"></a><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">bash</span>
+<a href="#__codelineno-2-31" id="__codelineno-2-31" name="__codelineno-2-31"></a>
+<a href="#__codelineno-2-32" id="__codelineno-2-32" name="__codelineno-2-32"></a><span class="w">  </span><span class="c1"># 6. Only if a file exists</span>
+<a href="#__codelineno-2-33" id="__codelineno-2-33" name="__codelineno-2-33"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Package</span><span class="nv"> </span><span class="s">artifacts"</span>
+<a href="#__codelineno-2-34" id="__codelineno-2-34" name="__codelineno-2-34"></a><span class="w">    </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="s">'[</span><span class="nv"> </span><span class="s">-f</span><span class="nv"> </span><span class="s">dist/release.tar.zst</span><span class="nv"> </span><span class="s">]'</span>
+<a href="#__codelineno-2-35" id="__codelineno-2-35" name="__codelineno-2-35"></a><span class="w">    </span><span class="nt">plugin</span><span class="p">:</span>
+<a href="#__codelineno-2-36" id="__codelineno-2-36" name="__codelineno-2-36"></a><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">bash</span>
+</code></pre></div>
 <h4 id="workspace">Workspace</h4>
 <p>The workspace inside the container is <code>/microci_workspace</code> (the repo root is mounted there).
 The generated script is plain Bash: <code>microCI | bash</code>.</p>
